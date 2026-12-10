@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transaction-monitoring flow lab (educational simulation)</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --ink: #1c2226; --muted: #596267; --line: #d9d6cc; --card: #ffffff;
+    --accent: #0e5a5e; --accent-ink: #ffffff;
+    --allow: #1c6b45; --allow-bg: #e3f2ea;
+    --flag: #8a4f00; --flag-bg: #fdf0d9;
+    --block: #a52019; --block-bg: #fbe4e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12171a; --ink: #e7eaeb; --muted: #98a3a8; --line: #2a3236; --card: #1a2023;
+      --accent: #63c5ca; --accent-ink: #0c1214;
+      --allow: #62c993; --allow-bg: #17301f;
+      --flag: #f1b550; --flag-bg: #35290f;
+      --block: #ff9088; --block-bg: #3a1916;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1rem; margin: 0 0 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  p { margin: 0 0 8px; }
+  .sub { color: var(--muted); margin-bottom: 16px; }
+  .notice { border: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--card);
+    padding: 10px 14px; border-radius: 6px; margin-bottom: 20px; font-size: 0.93rem; }
+  .grid { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+  select, input[type=number] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg); color: var(--ink); font: inherit; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.9rem; color: var(--ink); }
+  .check input { width: 18px; height: 18px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 8px 12px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; margin-top: 14px; width: 100%; }
+  .scenarios { display: flex; flex-wrap: wrap; gap: 8px; }
+  .scenarios button { font-size: 0.88rem; }
+  .chip { display: inline-block; font-weight: 700; font-size: 0.8rem; padding: 2px 9px; border-radius: 999px; letter-spacing: 0.04em; }
+  .ALLOW { color: var(--allow); background: var(--allow-bg); }
+  .FLAG { color: var(--flag); background: var(--flag-bg); }
+  .BLOCK { color: var(--block); background: var(--block-bg); }
+  .result { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .result .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .result small { color: var(--muted); }
+  .result.error { border-color: var(--block); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+  pre { margin: 6px 0 0; padding: 10px; background: var(--bg); border-radius: 6px; overflow-x: auto;
+    font: 0.8rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+  td.actions { white-space: nowrap; } td.actions button { padding: 4px 8px; font-size: 0.8rem; margin-right: 4px; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0 8px; }
+  @media (max-width: 560px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+  .metric { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  .metric b { display: block; font-size: 1.35rem; line-height: 1.2; }
+  .metric span { font-size: 0.78rem; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 0.9rem; }
+  footer { margin-top: 24px; color: var(--muted); font-size: 0.85rem; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Transaction-monitoring flow lab</h1>
+  <p class="sub">Send payments, watch rules decide, work the alert queue, and see precision and recall move.</p>
+
+  <div class="notice" role="note">
+    <strong>Educational simulation.</strong> Not affiliated with Flagright and not Flagright's software or rules.
+    It runs entirely in your browser and mimics the order of calls described in the public API docs:
+    create users, verify a transaction, get an alert. Nothing is sent anywhere.
+  </div>
+
+  <div class="grid">
+    <section aria-labelledby="send-h">
+      <h2 id="send-h">1. Send a payment</h2>
+      <div class="row">
+        <div><label for="origin">From</label>
+          <select id="origin"></select></div>
+        <div><label for="dest">To</label>
+          <select id="dest"></select></div>
+      </div>
+      <div class="row">
+        <div><label for="amount">Amount (SGD)</label>
+          <input id="amount" type="number" min="0" step="100" value="450"></div>
+        <div><label for="country">Destination country</label>
+          <select id="country"></select></div>
+      </div>
+      <label class="check"><input id="truth" type="checkbox"> This payment is actually suspicious (the "ground truth" an investigator would later establish)</label>
+      <button class="primary" id="send">Verify transaction</button>
+
+      <h2 style="margin-top:20px">Or run a scenario</h2>
+      <div class="scenarios" id="scenarios"></div>
+
+      <label for="limit" style="margin-top:20px">Amount threshold for rule R-1 (applies to new payments)</label>
+      <input id="limit" type="number" min="1000" step="1000" value="10000">
+      <p class="empty" style="margin-top:8px">Raise it and fewer payments trigger alerts, but watch the recall number below.</p>
+      <button id="reset" style="margin-top:10px">Reset everything</button>
+    </section>
+
+    <section aria-labelledby="out-h" aria-live="polite">
+      <h2 id="out-h">2. What the system decided</h2>
+      <div id="results"><p class="empty">No payments yet. Try a scenario on the left.</p></div>
+    </section>
+  </div>
+
+  <section style="margin-top:16px" aria-labelledby="alerts-h">
+    <h2 id="alerts-h">3. Analyst alert queue</h2>
+    <div id="alerts"><p class="empty">No alerts yet.</p></div>
+  </section>
+
+  <section style="margin-top:16px" aria-labelledby="m-h">
+    <h2 id="m-h">4. Did the rules catch the right things?</h2>
+    <p>Computed from your "actually suspicious" labels. Precision is the share of alerts that were real. Recall is the share of suspicious payments that were caught.</p>
+    <div class="metrics" id="metrics"></div>
+    <p class="empty" id="metric-note"></p>
+  </section>
+
+  <footer>
+    Rules here are illustrative examples: amount threshold, high-risk country, velocity, repeated amounts just under the threshold, and a toy watchlist.
+    Source and a Python version with tests and a synthetic-data experiment:
+    <a href="https://github.com/ploypalintan/flagright-txm-flow-lab">github.com/ploypalintan/flagright-txm-flow-lab</a>.
+  </footer>
+</main>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { Engine, ApiError } = window.TxmMock;
+  const MIN = 60000, HOUR = 3600000;
+  const START = 1700000000000;
+
+  const CUSTOMERS = [
+    { kind: "CONSUMER", userId: "alice", name: "Alice Tan" },
+    { kind: "CONSUMER", userId: "ben", name: "Ben Lim" },
+    { kind: "BUSINESS", userId: "acme", name: "Acme Trading Pte Ltd" },
+    { kind: "BUSINESS", userId: "bad", name: "Test Sanctioned Person" },
+  ];
+  const COUNTRIES = [["SG", "Singapore"], ["HK", "Hong Kong"], ["TH", "Thailand"], ["ID", "Indonesia"],
+    ["MY", "Malaysia"], ["US", "United States"], ["KP", "North Korea (high-risk list)"], ["IR", "Iran (high-risk list)"]];
+
+  let engine, now, counter, truthById, sent;
+
+  const $ = (id) => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "class") el.className = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    return el;
+  }
+  const fmt = (n) => Number(n).toLocaleString("en-SG");
+  const nameOf = (id) => (CUSTOMERS.find((c) => c.userId === id) || {}).name || id;
+
+  function reset() {
+    engine = new Engine();
+    engine.rules.amount_threshold.limit = Number($("limit").value) || 10000;
+    for (const c of CUSTOMERS) engine.createUser(c.kind, { userId: c.userId, name: c.name });
+    now = START; counter = 0; truthById = {}; sent = [];
+    $("results").replaceChildren(h("p", { class: "empty" }, "No payments yet. Try a scenario on the left."));
+    renderAlerts(); renderMetrics();
+  }
+
+  function send(spec, suspicious) {
+    const id = `web-${++counter}`;
+    const tx = {
+      transactionId: id, type: "TRANSFER", timestamp: spec.ts,
+      originUserId: spec.origin, destinationUserId: spec.dest,
+      originAmountDetails: { transactionAmount: spec.amount, transactionCurrency: "SGD" },
+      destinationAmountDetails: { country: spec.country },
+    };
+    truthById[id] = !!suspicious;
+    let card;
+    try {
+      const res = engine.verifyTransaction(tx);
+      sent.push({ id, status: res.status });
+      card = h("div", { class: "result" },
+        h("div", { class: "line" },
+          h("span", { class: `chip ${res.status}` }, res.status),
+          h("strong", {}, `SGD ${fmt(spec.amount)}`),
+          h("span", {}, `${nameOf(spec.origin)} → ${nameOf(spec.dest)} (${spec.country})`)),
+        h("small", {}, res.hitRules.length
+          ? "Rules hit: " + res.hitRules.map((r) => `${r.ruleId} ${r.ruleName}`).join("; ")
+          : "No rules hit."),
+        h("details", {}, h("summary", {}, "Show the API-style response"), h("pre", {}, JSON.stringify(res, null, 2))));
+    } catch (e) {
+      delete truthById[id];
+      card = h("div", { class: "result error" }, h("strong", {}, "Rejected: "), e instanceof ApiError ? e.message : String(e));
+    }
+    const box = $("results");
+    if (box.querySelector(".empty")) box.replaceChildren();
+    box.prepend(card);
+    renderAlerts(); renderMetrics();
+  }
+
+  function renderAlerts() {
+    const alerts = engine.listAlerts();
+    const box = $("alerts");
+    if (!alerts.length) { box.replaceChildren(h("p", { class: "empty" }, "No alerts yet.")); return; }
+    const rows = alerts.slice().reverse().map((a) => h("tr", {},
+      h("td", {}, a.alertId),
+      h("td", {}, a.transactionId),
+      h("td", {}, h("span", { class: `chip ${a.decision}` }, a.decision)),
+      h("td", {}, a.rules.join(", ")),
+      h("td", {}, a.status === "OPEN" ? "Open" : `Closed: ${a.outcome === "TRUE_POSITIVE" ? "true positive" : "false positive"}`),
+      h("td", { class: "actions" }, a.status === "OPEN" ? [
+        h("button", { onclick: () => { engine.closeAlert(a.alertId, "TRUE_POSITIVE"); renderAlerts(); } }, "True positive"),
+        h("button", { onclick: () => { engine.closeAlert(a.alertId, "FALSE_POSITIVE"); renderAlerts(); } }, "False positive"),
+      ] : "")));
+    box.replaceChildren(h("table", {},
+      h("thead", {}, h("tr", {}, ["Alert", "Transaction", "Decision", "Rules", "Status", "Analyst action"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, rows)));
+  }
+
+  function renderMetrics() {
+    let tp = 0, fp = 0, fn = 0, tn = 0;
+    for (const s of sent) {
+      const flagged = s.status !== "ALLOW", bad = truthById[s.id];
+      if (flagged && bad) tp++; else if (flagged) fp++; else if (bad) fn++; else tn++;
+    }
+    const alerts = tp + fp, positives = tp + fn;
+    const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "n/a");
+    const cell = (label, value) => h("div", { class: "metric" }, h("b", {}, value), h("span", {}, label));
+    $("metrics").replaceChildren(
+      cell("Precision (real alerts / all alerts)", pct(tp, alerts)),
+      cell("Recall (suspicious caught / all suspicious)", pct(tp, positives)),
+      cell("False positives", String(fp)),
+      cell("Missed suspicious payments", String(fn)));
+    $("metric-note").textContent = sent.length
+      ? `${sent.length} payments sent, ${alerts} alerts. Early payments in a pattern can't be flagged yet, so some misses are normal.`
+      : "Send some payments, tick \"actually suspicious\" where it applies, and these numbers fill in.";
+  }
+
+  const SCENARIOS = [
+    ["Normal payment", false, () => [{ origin: "alice", dest: "acme", amount: 450, country: "SG", ts: (now += MIN) }]],
+    ["Large legitimate payment", false, () => [{ origin: "alice", dest: "acme", amount: 14500, country: "SG", ts: (now += MIN) }]],
+    ["Large suspicious payment", true, () => [{ origin: "ben", dest: "acme", amount: 32000, country: "HK", ts: (now += MIN) }]],
+    ["Payment to high-risk country", true, () => [{ origin: "alice", dest: "ben", amount: 1800, country: "KP", ts: (now += MIN) }]],
+    ["Watchlist counterparty", true, () => [{ origin: "ben", dest: "bad", amount: 2500, country: "SG", ts: (now += MIN) }]],
+    ["Repeated just-under-limit (x3)", true, () => [0, 1, 2].map(() => ({ origin: "alice", dest: "acme", amount: 9500, country: "SG", ts: (now += 2 * HOUR) }))],
+    ["Rapid burst (x6)", true, () => [0, 1, 2, 3, 4, 5].map(() => ({ origin: "ben", dest: "acme", amount: 600, country: "SG", ts: (now += 2 * MIN) }))],
+  ];
+
+  function init() {
+    for (const c of CUSTOMERS) {
+      $("origin").append(h("option", { value: c.userId }, c.name));
+      $("dest").append(h("option", { value: c.userId }, c.name));
+    }
+    $("dest").value = "acme";
+    for (const [code, label] of COUNTRIES) $("country").append(h("option", { value: code }, `${label} (${code})`));
+    for (const [label, bad, make] of SCENARIOS) {
+      $("scenarios").append(h("button", { onclick: () => make().forEach((s) => send(s, bad)) }, label));
+    }
+    $("send").addEventListener("click", () => send({
+      origin: $("origin").value, dest: $("dest").value, amount: Math.max(0, Number($("amount").value) || 0),
+      country: $("country").value, ts: (now += MIN),
+    }, $("truth").checked));
+    $("limit").addEventListener("change", () => { engine.rules.amount_threshold.limit = Number($("limit").value) || 10000; });
+    $("reset").addEventListener("click", reset);
+    reset();
+  }
+  init();
+})();
+</script>
+</body>
+</html>

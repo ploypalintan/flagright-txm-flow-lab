@@ -125,11 +125,12 @@ class Engine:
             s = r["structuring"]
             window = s["window_hours"] * 3_600_000
             low = limit * s["band_low_pct"]
-            near = [a for t, a in self.history[origin] if ts - window <= t <= ts and low <= a < limit]
+            # Only fires when *this* payment is just under the threshold and it
+            # is at least the min_count-th such payment inside the window.
             if low <= amount < limit:
-                near.append(amount)
-            if len(near) >= s["min_count"]:
-                hits.append(self._hit("R-4", "Repeated amounts just below threshold", s["action"]))
+                near = [a for t, a in self.history[origin] if ts - window <= t <= ts and low <= a < limit]
+                if len(near) + 1 >= s["min_count"]:
+                    hits.append(self._hit("R-4", "Repeated amounts just below threshold", s["action"]))
 
         if dest:
             name = self.users[dest]["name"].strip().upper()

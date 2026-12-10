@@ -23,13 +23,18 @@ I come from payments and FX sales and wanted to understand, step by step, how a 
 | `PATCH /management/alerts/{id}` | n/a | Mock-only, to close alerts |
 | `x-api-key` header | Yes | Any non-empty value is accepted. **Never commit a real key.** |
 
-## Run it (Python 3.10+, no dependencies)
+## Live demo (no install)
+
+**[Open the interactive demo](https://ploypalintan.github.io/flagright-txm-flow-lab/)**: send payments, watch the rules decide, work the alert queue, and see precision and recall change. It is a JavaScript port of the same engine (`docs/engine.js`) and runs entirely in your browser. Nothing is sent anywhere.
+
+## Run it locally (Python 3.10+, no dependencies)
 
 ```bash
-python -m flagright_mock.server        # terminal 1: http://127.0.0.1:8080
+python3 -m flagright_mock.server       # terminal 1: http://127.0.0.1:8080
 bash demo.sh                           # terminal 2: walks through the flow with curl
-python -m unittest discover -s tests -t .   # 12 tests
-python -m eval.evaluate                # precision/recall experiment
+python3 -m unittest discover -s tests -t .   # 12 Python tests
+node --test tests/engine.test.js       # 9 tests for the browser engine
+python3 -m eval.evaluate               # precision/recall experiment
 ```
 
 ## The illustrative rules (`rules.json`)
@@ -49,7 +54,7 @@ python -m eval.evaluate                # precision/recall experiment
 | amount threshold | alerts | true pos | false pos | missed (FN) | precision | recall | share of alerts that are false |
 |---|---|---|---|---|---|---|---|
 | 5,000 | 240 | 114 | 126 | 58 | 48% | 66% | 52% |
-| 10,000 | 217 | 90 | 127 | 82 | 41% | 52% | 59% |
+| 10,000 | 199 | 90 | 109 | 82 | 45% | 52% | 55% |
 | 20,000 | 139 | 66 | 73 | 106 | 47% | 38% | 53% |
 | 50,000 | 63 | 62 | 1 | 110 | 98% | 36% | 2% |
 
