@@ -161,6 +161,8 @@
   .map a:hover .ring { stroke: #AAC7FC; }
   .map a:focus-visible .ring { stroke: #0B3D91; }
   .map-note { margin-top: 12px; }
+  .i-sub { margin: -12px 0 8px; }
+  .next-step { margin: 24px 0 0; padding: 14px 18px; border: 1px solid var(--accent); border-radius: 4px; color: var(--ink); font-size: 0.95rem; }
 
   /* ---------- Who can change what ---------- */
   .who { margin-top: 36px; border-top: 1px solid var(--border); }
@@ -298,8 +300,11 @@
   <section class="view" id="view-impact" data-route="impact" aria-labelledby="i-h">
     <p class="eyebrow">Impact</p>
     <h2 id="i-h" tabindex="-1">Peak volume, same team, same catch rate</h2>
+    <p class="small i-sub" id="i-sub">How one rule change plays out. Example numbers.</p>
     <div id="i-map"></div>
-    <p class="small map-note">Illustrative numbers. Not Flagright results.</p>
+    <p class="small map-note" id="i-also">Also in the platform, not shown here: investigations, screening, case management. To confirm: approval and audit trail, setup time.</p>
+    <p class="small map-note" id="i-note">Illustrative demo. Example data and figures.</p>
+    <p class="next-step" id="i-next">Next step: share your last three rule changes and your peak volume. We'll show this on your numbers.</p>
   </section>
 
   <!-- RULES -->
@@ -311,7 +316,7 @@
     <div class="who">
       <h3>Who can change what</h3>
       <div class="two-col">
-        <div><p class="col-label">Analyst changes alone (in this demo)</p>
+        <div><p class="col-label" id="who-analyst">Analyst proposes, in this demo</p>
           <ul class="who-list">
             <li><a href="#rules/amount">Amount band edges</a></li>
             <li><a href="#rules/merchant">Merchant baseline multiple</a></li>
@@ -431,7 +436,7 @@
   <!-- 04 -->
   <section class="view" id="view-rule-changes" data-route="rule-changes" aria-labelledby="o-h" hidden>
     <p class="eyebrow">04 Rule changes take too long</p>
-    <h2 id="o-h" tabindex="-1">Days and hours, kept apart</h2>
+    <h2 id="o-h" tabindex="-1">Rule changes: days to go live, hours of work</h2>
     <div class="quick" role="group" aria-label="Quick scenarios"><span class="small">Try</span><button type="button" data-quick="o-default">Default numbers</button></div>
     <div id="o-result" aria-live="polite"></div>
 
@@ -452,7 +457,7 @@
 </main>
 
 <footer class="disclaimer" role="contentinfo">
-  <div class="inner"><span>Illustrative data. Not Flagright's software, rules or figures.</span><a href="classic.html">Classic demo</a></div>
+  <div class="inner"><span id="footer-text">Illustrative demo. Example data and figures.</span><a href="classic.html">Classic demo</a></div>
 </footer>
 
 <script src="lab.js"></script>
@@ -1003,12 +1008,23 @@
   }
 
   // ======================= Impact map =======================
+  const IW = L.WORDS.impact;
   const BRANCHES = [
-    { n: "01", title: "New or unusual merchants", route: "merchants", owner: "Analyst proposes", headline: "A new merchant gets a person's review, not a guess" },
-    { n: "02", title: "Sudden spikes in volume", route: "spikes", owner: "Analyst proposes", headline: "A burst becomes one alert, not a flood" },
-    { n: "03", title: "Too many alerts, or cases missed", route: "alerts", owner: "Needs approval", headline: "See what a change would miss before you approve it" },
-    { n: "04", title: "Rule changes take too long", route: "rule-changes", owner: "Needs approval", headline: "Rule changes go live in days, not weeks" },
-  ];
+    { n: "01", title: "New or unusual merchants", route: "merchants" },
+    { n: "02", title: "Sudden spikes in volume", route: "spikes" },
+    { n: "03", title: "Too many alerts, or cases missed", route: "alerts" },
+    { n: "04", title: "Rule changes take too long", route: "rule-changes" },
+  ].map((b, i) => Object.assign(b, IW.cards[i]));
+  // One proof number per card, from the live scenario state (which starts at the defaults).
+  function proofs() {
+    const { m, q, s, o } = IMPACT, PF = IW.proof;
+    return [
+      m ? PF.merchants({ amount: moneyShort(m.amountSGD), distinct: m.distinct }) : PF.invalid("01"),
+      q ? PF.spikes({ short: q.shortHours, hours: fmt1(q.shortHours > 0 ? q.shortHours : q.spareHours), mult: multTxt(q.multiplier) }) : PF.invalid("02"),
+      s ? PF.alerts({ ra: share(s.recallA), rb: share(s.recallB) }) : PF.invalid("03"),
+      o ? PF.changes({ d1: fmt1(o.d1), d2: fmt1(o.d2) }) : PF.invalid("04"),
+    ];
+  }
   const TONE_INK = { better: "#1E6B34", worse: "#B3261A", neutral: "#131313" };  // text-safe on white
   const OWNER_DOT = { "Analyst proposes": "#2E7D32", "Needs approval": "#C98A00" };
   // Wrap by measured width so headlines never spill out of their card.
@@ -1062,12 +1078,16 @@
     const NS = "http://www.w3.org/2000/svg";
     const el = (tag, a, parent, txt) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; if (parent) parent.append(e); return e; };
     const narrow = narrowMap.matches;
-    const BW = 340, HH = 44;
-    // Benefit headline (large), then the live number as a smaller proof line.
-    const HFS = 22, HLH = 27, serif = getComputedStyle(document.documentElement).getPropertyValue("--serif").trim() || "Georgia, serif";
-    const heads = BRANCHES.map((b) => wrapByWidth(b.headline, `600 ${HFS}px ${serif}`, BW - 28));
+    const BW = 340, PAD = 16, inner = BW - 2 * PAD;
+    // Card: benefit headline, one large proof number, owner tag. Nothing else.
+    const HFS = 21, HLH = 26, serif = getComputedStyle(document.documentElement).getPropertyValue("--serif").trim() || "Georgia, serif";
+    const heads = BRANCHES.map((b) => wrapByWidth(b.headline, `600 ${HFS}px ${serif}`, inner));
     const maxLines = Math.max(...heads.map((x) => x.length));
-    const BH = 30 + HLH * (maxLines - 1) + 110, TH = HH + BH;
+    const prf = proofs();
+    measureCtx.font = `600 28px ${serif}`;
+    const PFS = Math.max(18, Math.min(28, ...prf.map((t) => 28 * inner / Math.max(inner, measureCtx.measureText(t).width))));
+    const yHead = 36, yProof = yHead + HLH * (maxLines - 1) + 14 + PFS, yTag = yProof + 16;
+    const TH = yTag + 28 + PAD;
     const ROW2 = 20 + TH + 56;
     const W = narrow ? 360 : 1200;
     const C = narrow ? { x: 10, y: 10, w: 340, h: 150 } : { x: 450, y: (20 + TH + 56 + TH + 20) / 2 - 80, w: 300, h: 160 };
@@ -1075,8 +1095,7 @@
       ? BRANCHES.map((_, i) => ({ x: 10, y: C.y + C.h + 30 + i * (TH + 22) }))
       : [{ x: 30, y: 20 }, { x: 30, y: ROW2 }, { x: 830, y: 20 }, { x: 830, y: ROW2 }];
     const H = narrow ? pos[3].y + TH + 10 : ROW2 + TH + 20;
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "map", role: "group", "aria-label": "Impact map: one goal, four scenarios. Select a branch to open it." });
-    const figs = branchFigures();
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "map", role: "group", "aria-label": "Impact map: one goal, four cards. Select a card to open its tab." });
 
     if (narrow) el("line", { x1: 26, y1: C.y + C.h, x2: 26, y2: pos[3].y, stroke: "#C9CCD1", "stroke-width": 1.5 }, svg);
     else pos.forEach((p, i) => {
@@ -1087,32 +1106,23 @@
 
     // Centre: a short supporting line stating the hypothesis
     el("rect", { x: C.x, y: C.y, width: C.w, height: C.h, rx: 6, fill: "#FFFFFF", stroke: "#1468F7", "stroke-width": 2 }, svg);
-    const cl = wrapWords("Hypothesis: you can handle a peak without adding analysts or catching less. Test it with your numbers.", narrow ? 38 : 36);
+    const cl = wrapWords(L.WORDS.page.impactCentre, narrow ? 38 : 36);
     const cfs = narrow ? 16 : 17, lh = cfs * 1.35, blockH = cl.length * lh;
     const top = C.y + (C.h - blockH) / 2 + cfs * 0.95;
     cl.forEach((line, k) => el("text", { x: C.x + C.w / 2, y: top + k * lh, "text-anchor": "middle", "font-size": cfs }, svg, line));
 
     BRANCHES.forEach((b, i) => {
-      const p = pos[i], f = figs[i], by = p.y + HH;
-      const a = el("a", { href: `#${b.route}`, "aria-label": `${b.n} ${b.title}. ${b.headline}. ${f.big}, ${f.line.text}. ${f.note}. Example: ${b.owner}. Open ${b.n}.` }, svg);
+      const p = pos[i], x0 = p.x + PAD;
+      const a = el("a", { href: `#${b.route}`, "aria-label": `${b.n} ${b.title}: ${b.headline}. ${prf[i]}. ${b.owner}. Open ${b.n}.` }, svg);
       el("title", {}, a, `Open ${b.n} ${b.title}`);
       el("rect", { class: "ring", x: p.x - 6, y: p.y - 6, width: BW + 12, height: TH + 12, rx: 8 }, a);
-      el("rect", { x: p.x, y: p.y, width: BW, height: TH, rx: 5, fill: "#FFFFFF", stroke: "#1468F7", "stroke-width": 1.5 }, a);
-      el("path", { d: `M${p.x},${p.y + 5} a5,5 0 0 1 5,-5 h${BW - 10} a5,5 0 0 1 5,5 v${HH - 5} h${-BW} z`, fill: "#1468F7" }, a);
-      el("text", { x: p.x + 14, y: p.y + 28, "font-size": 16, class: "b-title on-deep" }, a, `${b.n}  ${b.title}`);
-      heads[i].forEach((line, k) => el("text", { x: p.x + 14, y: by + 32 + k * HLH, "font-size": HFS, class: "big-t" }, a, line));
-      const py = by + 32 + HLH * (maxLines - 1) + 30;
-      const proof = el("text", { x: p.x + 14, y: py, "font-size": 15 }, a);
-      el("tspan", { "font-weight": 600 }, proof, `${f.big} · `);
-      el("tspan", { fill: TONE_INK[f.line.tone], "font-weight": f.line.tone === "neutral" ? 400 : 600 }, proof, f.line.text);
-      el("text", { x: p.x + 14, y: py + 22, "font-size": 14, class: "muted-t" }, a, f.note);
-      // Ownership tag: "Example" + dot + words
-      const ty = py + 38;
-      el("text", { x: p.x + 14, y: ty + 19, "font-size": 12.5, class: "muted-t" }, a, "Example");
-      const tx = p.x + 72, tw = b.owner.length * 8 + 36;
-      el("rect", { x: tx, y: ty, width: tw, height: 28, rx: 14, fill: "#FFFFFF", stroke: "#C9CCD1", "stroke-width": 1 }, a);
-      el("circle", { cx: tx + 15, cy: ty + 14, r: 5.5, fill: OWNER_DOT[b.owner] }, a);
-      el("text", { x: tx + 27, y: ty + 19, "font-size": 14.5, "font-weight": 500 }, a, b.owner);
+      el("rect", { x: p.x, y: p.y, width: BW, height: TH, rx: 6, fill: "#FFFFFF", stroke: "#1468F7", "stroke-width": 1.5 }, a);
+      heads[i].forEach((line, k) => el("text", { x: x0, y: p.y + yHead + k * HLH, "font-size": HFS, class: "big-t" }, a, line));
+      el("text", { x: x0, y: p.y + yProof, "font-size": PFS, class: "big-t" }, a, prf[i]);
+      const tw = b.owner.length * 8 + 36, ty = p.y + yTag;
+      el("rect", { x: x0, y: ty, width: tw, height: 28, rx: 14, fill: "#FFFFFF", stroke: "#C9CCD1", "stroke-width": 1 }, a);
+      el("circle", { cx: x0 + 15, cy: ty + 14, r: 5.5, fill: OWNER_DOT[b.owner] }, a);
+      el("text", { x: x0 + 27, y: ty + 19, "font-size": 14.5, "font-weight": 500 }, a, b.owner);
     });
     host.replaceChildren(svg);
   }
@@ -1328,7 +1338,13 @@
     refreshScenarioChanged();
   }
 
+  function applyPageText() {
+    const W2 = L.WORDS.page;
+    for (const [id, key] of [["i-sub", "impactSubtitle"], ["i-also", "impactAlso"], ["i-note", "disclaimer"], ["i-next", "impactNext"],
+      ["who-analyst", "rulesAnalystColumn"], ["o-h", "changesHeading"], ["footer-text", "disclaimer"]]) $(id).textContent = W2[key];
+  }
   function init() {
+    applyPageText();
     for (const id of ["p-merchant", "v-merchant"]) for (const m of L.MERCHANTS) $(id).append(h("option", { value: m.id }, `${displayName(m)} · ${m.country} · ${m.currency}`));
     for (const p of L.PATTERNS) $("v-pattern").append(h("option", { value: p }, L.PATTERN_LABELS[p]));
     buildRules();

@@ -512,6 +512,34 @@
       invalid: () => "This value can't be used yet. Fix it to see the result.",
     },
 
+    // Impact tab cards: benefit headline, one proof number (from the live scenarios, which start at the defaults), owner tag.
+    impact: {
+      cards: [
+        { headline: "A new merchant gets a person's review, not a guess", owner: "Analyst proposes" },
+        { headline: "A burst becomes one alert, not a flood", owner: "Analyst proposes" },
+        { headline: "See what a change would miss before you approve it", owner: "Needs approval" },
+        { headline: "Rule changes go live in days, not weeks", owner: "Needs approval" },
+      ],
+      proof: {
+        merchants: (x) => x.distinct > 1 ? `${x.amount}: ${x.distinct} different answers` : `${x.amount}: same answer everywhere`,
+        spikes: (x) => x.short > 0 ? `${x.hours} hours short at ${x.mult} peak` : `${x.hours} hours spare at ${x.mult} peak`,
+        alerts: (x) => `${x.ra} to ${x.rb} caught`,
+        changes: (x) => `${x.d1} to ${x.d2} days`,
+        invalid: (tab) => `Check the inputs on ${tab}`,
+      },
+    },
+
+    // Fixed page text set at load.
+    page: {
+      impactSubtitle: "How one rule change plays out. Example numbers.",
+      impactCentre: "Hypothesis: you can handle a peak without adding analysts or catching less. Test it with your numbers.",
+      impactAlso: "Also in the platform, not shown here: investigations, screening, case management. To confirm: approval and audit trail, setup time.",
+      impactNext: "Next step: share your last three rule changes and your peak volume. We'll show this on your numbers.",
+      rulesAnalystColumn: "Analyst proposes, in this demo",
+      changesHeading: "Rule changes: days to go live, hours of work",
+      disclaimer: "Illustrative demo. Example data and figures.",
+    },
+
     // Hover or keyboard focus on "i" labels.
     tips: {
       band: (x) => x.i === 0 ? `R0 is any payment up to and including ${x.to}. A band adds context; it never raises an alert by itself.`
