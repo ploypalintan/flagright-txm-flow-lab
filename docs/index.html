@@ -3,277 +3,1358 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transaction-monitoring flow lab (educational simulation)</title>
+<title>Change a rule. See what happens.</title>
 <style>
   :root {
-    --bg: #f6f5f1; --ink: #1c2226; --muted: #596267; --line: #d9d6cc; --card: #ffffff;
-    --accent: #0e5a5e; --accent-ink: #ffffff;
-    --allow: #1c6b45; --allow-bg: #e3f2ea;
-    --flag: #8a4f00; --flag-bg: #fdf0d9;
-    --block: #a52019; --block-bg: #fbe4e2;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12171a; --ink: #e7eaeb; --muted: #98a3a8; --line: #2a3236; --card: #1a2023;
-      --accent: #63c5ca; --accent-ink: #0c1214;
-      --allow: #62c993; --allow-bg: #17301f;
-      --flag: #f1b550; --flag-bg: #35290f;
-      --block: #ff9088; --block-bg: #3a1916;
-    }
+    --bg: #F8FAFE; --panel: #FFFFFF; --border: #E1E3E5; --line-soft: #EEF0F2;
+    --ink: #131313; --muted: #52545D; --accent: #1468F7; --accent-ink: #1257CF; --accent-soft: #EEF3FE;
+    /* One blue ramp, R0..R4 and V1..V5: #DCE7FD lightest to #1468F7 deepest */
+    --r0: #DCE7FD; --r1: #AAC7FC; --r2: #78A8FA; --r3: #4688F8; --r4: #1468F7;
+    --flag: #8A5300; --review: #1F4FB8;
+    --bad: #C4291C; --bad-soft: #FDF0EE;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-  h2 { font-size: 1rem; margin: 0 0 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  p { margin: 0 0 8px; }
-  .sub { color: var(--muted); margin-bottom: 16px; }
-  .notice { border: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--card);
-    padding: 10px 14px; border-radius: 6px; margin-bottom: 20px; font-size: 0.93rem; }
-  .grid { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
-  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
-  label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
-  select, input[type=number] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
-    background: var(--bg); color: var(--ink); font: inherit; }
-  .row { display: flex; gap: 10px; } .row > * { flex: 1; }
-  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.9rem; color: var(--ink); }
-  .check input { width: 18px; height: 18px; }
-  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 8px 12px; border: 1px solid var(--line);
-    background: var(--bg); color: var(--ink); }
+  html { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); padding-bottom: 48px; }
+  a { color: var(--accent-ink); text-underline-offset: 2px; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid #0B3D91; outline-offset: 2px; }
+
+  /* ---------- Header ---------- */
+  header.top { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .top-inner { max-width: 1120px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 12px; min-height: 68px; }
+  .brand { white-space: nowrap; padding: 8px 0; }
+  .brand .kicker { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-ink); font-weight: 600; margin: 0; }
+  .brand h1 { font: 600 1.08rem/1.2 var(--serif); margin: 1px 0 0; color: var(--ink); }
+  .brand p { margin: 1px 0 0; color: var(--muted); font-size: 0.76rem; }
+  nav.tabs { display: flex; gap: 2px; flex: 1; overflow-x: auto; scrollbar-width: none; align-self: stretch; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs a { display: flex; align-items: center; white-space: nowrap; color: var(--muted); text-decoration: none; padding: 0 8px; border-bottom: 2px solid transparent; font-size: 0.88rem; }
+  nav.tabs a:hover { color: var(--ink); }
+  nav.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
+  nav.tabs .num { color: var(--accent-ink); font-variant-numeric: tabular-nums; margin-right: 5px; }
+
+  /* One white panel per view; inside it, lines and whitespace only */
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 24px; }
+  section.view { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 28px 32px 24px; }
+  .eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+  h2 { font: 600 1.7rem/1.2 var(--serif); margin: 0 0 20px; color: var(--ink); }
+  h2:focus { outline: none; }
+  h3 { font: 600 1rem/1.3 var(--serif); margin: 32px 0 12px; color: var(--ink); }
+  .headline { font-size: 0.98rem; color: var(--muted); margin: -12px 0 20px; }
+  .small { font-size: 0.78rem; color: var(--muted); }
+
+  /* ---------- Result strip: large numbers, small labels ---------- */
+  .stats { display: flex; flex-wrap: wrap; gap: 20px 48px; padding: 18px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .stat .n { font: 600 2rem/1.1 var(--serif); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+  .verdict { margin: 14px 0 0; font-size: 0.96rem; color: var(--ink); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .uses { margin: 10px 0 0; font-size: 0.8rem; color: var(--muted); }
+
+  /* Quiet decision chips */
+  .chip { display: inline-block; font: 500 0.8rem/1.3 var(--sans); padding: 1px 8px; border-radius: 3px; border: 1px solid currentColor; white-space: nowrap; background: var(--panel); }
+  /* Status colours: only for status, always with the word, always dark text. Blue stays for structure and bands. */
+  .t-green { --tone: #2E7D32; --tint: #EDF7EF; } .t-yellow { --tone: #C99A00; --tint: #FFF8DC; }
+  .t-orange { --tone: #E0701A; --tint: #FFF0E3; } .t-red { --tone: #C4291C; --tint: #FDEDEB; }
+  .t-neutral { --tone: #8A8D96; --tint: #F4F5F7; }
+  .chip.c-ALLOW, .chip.c-REVIEW, .chip.c-FLAG { color: var(--ink); background: var(--tint); border-color: var(--tone); }
+  .chip.c-fired { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+  .chip.c-clear { color: #5E616B; border-color: #A9ACB4; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--tone); flex: none; }
+  .banner { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .banner { grid-template-columns: minmax(0, 1fr); } }
+  .status-panel { background: var(--tint); border: 1px solid var(--tone); border-left-width: 5px; border-radius: 4px; padding: 14px 18px; color: var(--ink); }
+  .status-panel .headline { margin: 0; font-size: 1rem; line-height: 1.45; color: var(--ink); }
+  .status-panel .headline .dot { margin-right: 8px; vertical-align: 0; }
+  .status-panel .headline strong { margin-right: 6px; }
+  .status-panel .headline span:not(.dot) { color: var(--ink); }
+  .status-panel .stats { border: 0; padding: 14px 0 2px; }
+  .status-panel .stat .l { color: #3A3C44; }
+  .stat.toned { border-left: 3px solid var(--tone); padding-left: 10px; }
+  .stat .w { display: flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 600; margin-top: 4px; color: var(--ink); }
+  .stat .w .pc { font-weight: 400; }
+  .interp { border: 1px solid var(--border); border-radius: 4px; padding: 4px 16px 10px; }
+  .interp dl { margin: 0; }
+  .interp dt { font-size: 0.74rem; color: var(--muted); margin-top: 10px; }
+  .interp dd { margin: 2px 0 0; font-size: 0.92rem; }
+  .interp-foot { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line-soft); font-size: 0.8rem; color: var(--muted); }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 0.74rem; color: var(--muted); margin: 10px 0 0; }
+  .key-i { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .key-i strong { color: var(--ink); font-weight: 600; }
+  .interp-latest { background: var(--accent-soft); margin: 8px -8px 0; padding: 6px 8px; border-radius: 3px; }
+
+  /* ---------- Popover ---------- */
+  .pop { position: absolute; z-index: 30; max-width: 280px; background: #FFFFFF; color: var(--ink); border: 1px solid var(--accent); border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(19, 19, 19, 0.12); padding: 10px 12px; font-size: 0.88rem; line-height: 1.45; }
+  .pop[hidden] { display: none; }
+  /* "i" labels: hover or keyboard focus opens the popover */
+  .tip { cursor: help; border-radius: 3px; }
+  .tip::after { content: "i"; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-left: 5px;
+    border: 1px solid currentColor; border-radius: 50%; font: italic 600 10px/1 var(--serif); vertical-align: 1px; opacity: 0.8; }
+  .tip:focus-visible { outline: 3px solid #0B3D91; outline-offset: 2px; }
+  .code.tip { color: var(--accent-ink); }
+  .band-bar .tip { cursor: help; }
+
+  /* ---------- Inputs ---------- */
+  .inputs { display: grid; gap: 16px 20px; }
+  .i2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .i3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .i5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .i4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 860px) { .i3, .i4, .i5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .i2, .i3, .i4, .i5 { grid-template-columns: minmax(0, 1fr); } }
+  label { display: block; font-size: 0.76rem; color: var(--muted); margin: 0 0 5px; }
+  input[type=number], input[type=text], select { width: 100%; min-height: 44px; padding: 7px 10px; background-color: var(--panel); color: var(--ink); border: 1px solid #C9CCD1; border-radius: 3px; font: inherit; font-variant-numeric: tabular-nums; }
+  /* Editable settings: 1.5px blue border + pencil. Changed from default: heavier solid border, light blue fill, "changed" label. */
+  input.editable, select.editable { border: 1px solid #78A8FA; }
+  input.editable { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11 2.5l2.5 2.5L5.5 13H3v-2.5z M9.5 4l2.5 2.5' fill='none' stroke='%231468F7' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 9px center; background-size: 12px 12px; padding-left: 28px; }
+  input.editable.is-changed, select.editable.is-changed { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background-color: var(--accent-soft); }
+  input.editable:focus, select.editable:focus { outline: none; border-color: #0B3D91; box-shadow: inset 0 0 0 1px #0B3D91, 0 0 0 3px rgba(20,104,247,0.28); }
+  .fixed { font-variant-numeric: tabular-nums; color: var(--ink); }
+  input:invalid, input[aria-invalid="true"] { border-color: var(--bad); }
+  .ihint { display: none; font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
+  .fld:focus-within .ihint, .fld:has(input:invalid) .ihint { display: block; }
+  .fld:has(input:invalid) .ihint { color: var(--bad); }
+  button { font: inherit; cursor: pointer; border-radius: 3px; min-height: 44px; padding: 7px 14px; border: 1px solid #C9CCD1; background: var(--panel); color: var(--ink); }
+  /* 44px hit area for standalone and inline links without changing the layout */
+  .group-head a, .uses a, #s-current a, #badge-reset, .tapzone { display: inline-block; padding: 12px 6px; margin: -12px -6px; }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -6px 0 20px; }
+  .quick .small { margin-right: 4px; }
+  .quick button { font-size: 0.88rem; border-color: var(--border); }
+  .quick button:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .next-row { display: flex; justify-content: flex-end; margin-top: 24px; }
+  a.next { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent-ink); text-decoration: none; font-weight: 500; }
+  a.next:hover { background: var(--accent-soft); }
+  .badge { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 16px; background: var(--accent-soft); color: var(--accent-ink); font-size: 0.82rem; white-space: nowrap; }
+  .code { color: var(--muted); font-size: 0.74rem; margin-left: 6px; font-variant-numeric: tabular-nums; }
   button:hover { border-color: var(--accent); }
-  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; margin-top: 14px; width: 100%; }
-  .scenarios { display: flex; flex-wrap: wrap; gap: 8px; }
-  .scenarios button { font-size: 0.88rem; }
-  .chip { display: inline-block; font-weight: 700; font-size: 0.8rem; padding: 2px 9px; border-radius: 999px; letter-spacing: 0.04em; }
-  .ALLOW { color: var(--allow); background: var(--allow-bg); }
-  .FLAG { color: var(--flag); background: var(--flag-bg); }
-  .BLOCK { color: var(--block); background: var(--block-bg); }
-  .result { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
-  .result .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .result small { color: var(--muted); }
-  .result.error { border-color: var(--block); }
-  details summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
-  pre { margin: 6px 0 0; padding: 10px; background: var(--bg); border-radius: 6px; overflow-x: auto;
-    font: 0.8rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .row-btn { margin-top: 16px; }
+  .error { color: var(--bad); font-size: 0.85rem; margin: 10px 0 0; }
+  .error:empty { display: none; }
+
+  /* ---------- Tables ---------- */
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
-  td.actions { white-space: nowrap; } td.actions button { padding: 4px 8px; font-size: 0.8rem; margin-right: 4px; }
-  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0 8px; }
-  @media (max-width: 560px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
-  .metric { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
-  .metric b { display: block; font-size: 1.35rem; line-height: 1.2; }
-  .metric span { font-size: 0.78rem; color: var(--muted); }
-  .empty { color: var(--muted); font-size: 0.9rem; }
-  footer { margin-top: 24px; color: var(--muted); font-size: 0.85rem; }
-  a { color: var(--accent); }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  thead th { color: var(--muted); font-weight: 500; font-size: 0.74rem; border-bottom-color: var(--border); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+  tr.pick { cursor: pointer; } tr.pick td { height: 44px; vertical-align: middle; } tr.sel td { background: var(--accent-soft); }
+  .rule-id { color: var(--accent-ink); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: baseline; border: 1px solid rgba(20, 104, 247, 0.25); }
+  .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+  @media (max-width: 760px) { .two-col { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+  .col-label { font-size: 0.76rem; color: var(--muted); margin: 0 0 8px; }
+
+  /* ---------- Impact map ---------- */
+  .map { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .map text { font-family: var(--sans); fill: var(--ink); }
+  .map .centre-t { font-family: var(--serif); font-weight: 600; }
+  .map .b-title { font-weight: 600; }
+  .map .on-deep { fill: #FFFFFF; }
+  .map .muted-t { fill: var(--muted); }
+  .map .big-t { font-family: var(--serif); font-weight: 600; }
+  .map a { cursor: pointer; }
+  .map a:focus { outline: none; }
+  .map .ring { fill: none; stroke: transparent; stroke-width: 3; }
+  .map a:hover .ring { stroke: #AAC7FC; }
+  .map a:focus-visible .ring { stroke: #0B3D91; }
+  .map-note { margin-top: 12px; }
+
+  /* ---------- Who can change what ---------- */
+  .who { margin-top: 36px; border-top: 1px solid var(--border); }
+  .who-list { list-style: none; margin: 0; padding: 0; }
+  .who-list li { display: flex; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line-soft); }
+  .who-list a { display: flex; align-items: center; min-height: 44px; flex: 1; }
+  .who-list.other li { color: var(--muted); }
+
+  /* ---------- What it means ---------- */
+  .means { margin-top: 32px; border-top: 1px solid var(--border); }
+  .means dl { display: grid; grid-template-columns: 230px minmax(0, 1fr); margin: 0; }
+  .means dt, .means dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .means dt { color: var(--muted); font-size: 0.82rem; }
+  .means dt .ill { display: block; font-size: 0.72rem; }
+  .means dd.bad { color: var(--bad); font-weight: 600; }
+  .means dd a { margin-left: 6px; }
+  @media (max-width: 520px) { .means dl { grid-template-columns: minmax(0, 1fr); } .means dt { border: 0; padding-bottom: 0; } }
+
+  /* ---------- Q4 bars ---------- */
+  .bars { margin-top: 18px; display: grid; gap: 10px; }
+  .bar-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 210px; gap: 12px; align-items: center; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+  .bar-track { position: relative; height: 18px; background: #F1F3F6; border-radius: 2px; }
+  .bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--r3); border-radius: 2px; }
+  .bar-row.sel .bar { background: var(--accent); }
+  .bar-row.sel .bar-l { font-weight: 600; }
+  .cap { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink); }
+  .bar-v { color: var(--muted); }
+  @media (max-width: 520px) { .bar-row { grid-template-columns: 40px minmax(0, 1fr); } .bar-v { grid-column: 2; margin-top: -6px; } }
+  .hours-muted { color: var(--muted); font-size: 0.86rem; margin: 10px 0 0; }
+
+  /* ---------- Rules page ---------- */
+  .rules-group { margin-top: 32px; }
+  .group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .group-head h3 { margin: 0; scroll-margin-top: 100px; }
+  .group-head a { font-size: 0.8rem; }
+  .flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
+  table.rules td { padding: 7px 10px; vertical-align: middle; }
+  table.rules td.name { color: var(--ink); width: 30%; }
+  table.rules td.what { color: var(--muted); width: 30%; }
+  .group-note { margin: 8px 0 0; }
+  .setting { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .setting input { width: 112px; }
+  .setting .unit { color: var(--muted); font-size: 0.82rem; }
+  .tag-changed { font-size: 0.7rem; color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 3px; padding: 0 6px; background: var(--accent-soft); }
+  .row-error { color: var(--bad); font-size: 0.78rem; margin-top: 4px; flex-basis: 100%; }
+  .row-error:empty { display: none; }
+  #changed-count { margin: -12px 0 0; }
+
+  .bands { margin-top: 18px; }
+  .band-bar { display: flex; height: 38px; border-radius: 3px; overflow: hidden; }
+  .band-bar div { flex: 1; display: flex; align-items: center; justify-content: center; font: 600 0.85rem var(--sans); letter-spacing: 0.04em; }
+  .band-bar div + div { border-left: 1px solid var(--panel); }
+  .b0 { background: var(--r0); color: var(--ink); } .b1 { background: var(--r1); color: var(--ink); } .b2 { background: var(--r2); color: var(--ink); }
+  .b3 { background: var(--r3); color: var(--ink); } .b4 { background: var(--r4); color: #fff; }
+  .band-edges { position: relative; height: 80px; }
+  .edge { position: absolute; top: 8px; transform: translateX(-50%); text-align: center; }
+  .edge::before { content: ""; position: absolute; top: -8px; left: 50%; width: 1px; height: 8px; background: var(--muted); }
+  .edge input { width: 112px; text-align: center; font-size: 0.85rem; padding-right: 6px; }
+  .edge .tag-changed { display: inline-block; margin-top: 3px; }
+  .band-note { margin: 0; color: var(--ink); font-size: 0.9rem; }
+  #band-errors .row-error { margin: 0 0 4px; }
+
+  /* ---------- Details, timeline, misc ---------- */
+  details.tech { margin-top: 28px; border-top: 1px solid var(--border); padding-top: 12px; }
+  details.tech summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+  details.tech[open] summary { margin-bottom: 10px; }
+  .cond { font: 0.82rem/1.5 var(--mono); color: var(--ink); border-left: 2px solid var(--border); padding: 2px 10px; margin: 6px 0; overflow-wrap: anywhere; }
+  pre { font: 0.78rem/1.5 var(--mono); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 10px; overflow-x: auto; color: var(--ink); margin: 10px 0 0; }
+  .explain { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 16px; font-size: 0.86rem; margin: 0; }
+  .explain dt { color: var(--muted); } .explain dd { margin: 0; }
+  @media (max-width: 520px) { .explain { grid-template-columns: minmax(0, 1fr); gap: 2px; } .explain dd { margin-bottom: 8px; } }
+  svg.timeline { width: 100%; height: 100px; display: block; border-bottom: 1px solid var(--border); }
+  .axis { display: flex; justify-content: space-between; font: 0.74rem var(--mono); color: var(--muted); margin-top: 4px; }
+  .show-sm { display: none; }
+
+  footer.disclaimer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); border-top: 1px solid var(--border); color: var(--muted); font-size: 0.76rem; z-index: 6; }
+  footer.disclaimer .inner { max-width: 1120px; margin: 0 auto; padding: 8px 24px; display: flex; gap: 16px; justify-content: space-between; white-space: nowrap; overflow: hidden; }
+  footer.disclaimer .inner span { overflow: hidden; text-overflow: ellipsis; }
+  footer.disclaimer .inner a { flex-shrink: 0; }
+  .uses a, .verdict a { white-space: nowrap; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 860px) {
+    .top-inner { flex-wrap: wrap; gap: 0 16px; padding: 8px 14px 0; }
+    .brand { flex: 1; min-width: 0; white-space: normal; }
+    .badge { order: 4; margin: 6px 0 8px; }
+    nav.tabs { order: 3; flex-basis: 100%; margin: 4px -14px 0; padding: 0 6px; border-top: 1px solid var(--line-soft); }
+    nav.tabs a { padding: 10px; min-height: 44px; }
+  }
+  @media (max-width: 520px) {
+    main { padding: 14px 8px; }
+    section.view { padding: 20px 14px; }
+    h2 { font-size: 1.35rem; }
+    .stats { gap: 16px 28px; }
+    .stat .n { font-size: 1.6rem; }
+    th, td { padding: 8px 6px; }
+    .hide-sm { display: none; }
+    .show-sm { display: block; }
+    #p-compare .small { display: none; }
+    footer.disclaimer .inner { padding: 6px 14px; font-size: 0.7rem; white-space: normal; align-items: baseline; }
+    footer.disclaimer .inner span { overflow: visible; }
+    body { padding-bottom: 64px; }
+    table.rules, table.rules tbody, table.rules tr, table.rules td { display: block; width: 100% !important; }
+    table.rules tr { padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+    table.rules td { border: 0; padding: 2px 0; }
+    .edge input { width: 70px; font-size: 0.72rem; padding: 3px 2px 3px 16px; background-position: 4px center; background-size: 9px 9px; text-align: left; }
+  }
 </style>
 </head>
 <body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <p class="kicker">Flow Lab</p>
+      <h1>Change a rule. See what happens.</h1>
+      <p>Four scenarios. Example data.</p>
+    </div>
+    <nav class="tabs" aria-label="Views">
+      <a href="#impact" data-route="impact">Impact</a>
+      <a href="#rules" data-route="rules">Rules</a>
+      <a href="#merchants" data-route="merchants"><span class="num">01</span>Merchants</a>
+      <a href="#spikes" data-route="spikes"><span class="num">02</span>Spikes</a>
+      <a href="#alerts" data-route="alerts"><span class="num">03</span>Alerts</a>
+      <a href="#rule-changes" data-route="rule-changes"><span class="num">04</span>Rule changes</a>
+    </nav>
+    <span class="badge" id="changed-badge" hidden><span id="changed-n"></span><a href="#" id="badge-reset">Reset</a></span>
+    <button id="reset-all" type="button" title="Restore every rule and every input to its illustrative default">Reset</button>
+  </div>
+</header>
+
 <main>
-  <h1>Transaction-monitoring flow lab</h1>
-  <p class="sub">Send payments, watch rules decide, work the alert queue, and see precision and recall move.</p>
-
-  <div class="notice" role="note">
-    <strong>Educational simulation.</strong> Not affiliated with Flagright and not Flagright's software or rules.
-    It runs entirely in your browser and mimics the order of calls described in the public API docs:
-    create users, verify a transaction, get an alert. Nothing is sent anywhere.
-  </div>
-
-  <div class="grid">
-    <section aria-labelledby="send-h">
-      <h2 id="send-h">1. Send a payment</h2>
-      <div class="row">
-        <div><label for="origin">From</label>
-          <select id="origin"></select></div>
-        <div><label for="dest">To</label>
-          <select id="dest"></select></div>
-      </div>
-      <div class="row">
-        <div><label for="amount">Amount (SGD)</label>
-          <input id="amount" type="number" min="0" step="100" value="450"></div>
-        <div><label for="country">Destination country</label>
-          <select id="country"></select></div>
-      </div>
-      <label class="check"><input id="truth" type="checkbox"> This payment is actually suspicious (the "ground truth" an investigator would later establish)</label>
-      <button class="primary" id="send">Verify transaction</button>
-
-      <h2 style="margin-top:20px">Or run a scenario</h2>
-      <div class="scenarios" id="scenarios"></div>
-
-      <label for="limit" style="margin-top:20px">Amount threshold for rule R-1 (applies to new payments)</label>
-      <input id="limit" type="number" min="1000" step="1000" value="10000">
-      <p class="empty" style="margin-top:8px">Raise it and fewer payments trigger alerts, but watch the recall number below.</p>
-      <button id="reset" style="margin-top:10px">Reset everything</button>
-    </section>
-
-    <section aria-labelledby="out-h" aria-live="polite">
-      <h2 id="out-h">2. What the system decided</h2>
-      <div id="results"><p class="empty">No payments yet. Try a scenario on the left.</p></div>
-    </section>
-  </div>
-
-  <section style="margin-top:16px" aria-labelledby="alerts-h">
-    <h2 id="alerts-h">3. Analyst alert queue</h2>
-    <div id="alerts"><p class="empty">No alerts yet.</p></div>
+  <!-- IMPACT (home) -->
+  <section class="view" id="view-impact" data-route="impact" aria-labelledby="i-h">
+    <p class="eyebrow">Impact</p>
+    <h2 id="i-h" tabindex="-1">Peak volume, same team, same catch rate</h2>
+    <div id="i-map"></div>
+    <p class="small map-note">Illustrative numbers. Not Flagright results.</p>
   </section>
 
-  <section style="margin-top:16px" aria-labelledby="m-h">
-    <h2 id="m-h">4. Did the rules catch the right things?</h2>
-    <p>Computed from your "actually suspicious" labels. Precision is the share of alerts that were real. Recall is the share of suspicious payments that were caught.</p>
-    <div class="metrics" id="metrics"></div>
-    <p class="empty" id="metric-note"></p>
+  <!-- RULES -->
+  <section class="view" id="view-rules" data-route="rules" aria-labelledby="rules-h" hidden>
+    <p class="eyebrow">Rules</p>
+    <h2 id="rules-h" tabindex="-1">Edit once, applies everywhere</h2>
+    <p class="small" id="changed-count" aria-live="polite"></p>
+    <div id="rules-root"></div>
+    <div class="who">
+      <h3>Who can change what</h3>
+      <div class="two-col">
+        <div><p class="col-label">Analyst changes alone (in this demo)</p>
+          <ul class="who-list">
+            <li><a href="#rules/amount">Amount band edges</a></li>
+            <li><a href="#rules/merchant">Merchant baseline multiple</a></li>
+            <li><a href="#rules/merchant">Minimum history days</a></li>
+            <li><a href="#rules/spikes">Spike windows and counts</a></li>
+            <li><a href="#rules/fx">FX rate</a></li>
+          </ul></div>
+        <div><p class="col-label">Needs someone else (to confirm for any real product)</p>
+          <ul class="who-list other">
+            <li>Payment system connections</li>
+            <li>Regulator rules, filing deadlines</li>
+            <li>Who approves a change</li>
+            <li>AI and model sign-off</li>
+            <li>Where data is hosted</li>
+          </ul>
+          <p class="small">The right column is to confirm, not a claim.</p></div>
+      </div>
+    </div>
+    <details class="tech"><summary>About these settings</summary>
+      <dl class="explain">
+        <dt>Status</dt><dd>Examples only. Not Flagright defaults or legal thresholds.</dd>
+        <dt>Band edges</dt><dd>SGD, inclusive: S$200,000 is R3, S$200,000.01 is R4.</dd>
+        <dt>Spike checks</dt><dd>Rolling windows. Several can fire; still one alert.</dd>
+        <dt>Invalid entries</dt><dd>Scenarios keep the last valid value.</dd>
+      </dl>
+    </details>
   </section>
 
-  <footer>
-    Rules here are illustrative examples: amount threshold, high-risk country, velocity, repeated amounts just under the threshold, and a toy watchlist.
-    Source and a Python version with tests and a synthetic-data experiment:
-    <a href="https://github.com/ploypalintan/flagright-txm-flow-lab">github.com/ploypalintan/flagright-txm-flow-lab</a>.
-  </footer>
+  <!-- 01 -->
+  <section class="view" id="view-merchants" data-route="merchants" aria-labelledby="m-h" hidden>
+    <p class="eyebrow">01 New or unusual merchants</p>
+    <h2 id="m-h" tabindex="-1">Context changes the answer</h2>
+    <div class="quick" role="group" aria-label="Quick scenarios"><span class="small">Try</span><button type="button" data-quick="m-5000">S$5,000</button><button type="button" data-quick="m-200000">S$200,000</button><button type="button" data-quick="m-200000.01">S$200,000.01</button></div>
+    <div id="m-result" aria-live="polite"></div>
+
+    <h3>Try a payment</h3>
+    <div class="inputs i3">
+      <div class="fld"><label for="p-merchant">Merchant</label><select id="p-merchant"></select></div>
+      <div class="fld"><label for="p-amount">Amount</label><input id="p-amount" type="number" min="0" step="0.01" inputmode="decimal"><span class="ihint">0 or more, up to 2 decimals</span></div>
+      <div class="fld"><label for="p-currency">Currency</label><select id="p-currency"><option value="SGD">SGD</option><option value="HKD">HKD</option></select></div>
+    </div>
+    <p class="error" id="p-error" role="alert"></p>
+
+    <h3>Same payment, three answers</h3>
+    <div class="table-wrap"><table id="p-compare"></table></div>
+
+    <details class="tech"><summary>Technical detail</summary><div id="m-tech"></div></details>
+    <div class="next-row"><a class="next" href="#spikes">Next: 02 Spikes</a></div>
+  </section>
+
+  <!-- 02 -->
+  <section class="view" id="view-spikes" data-route="spikes" aria-labelledby="v-h" hidden>
+    <p class="eyebrow">02 Sudden spikes in volume</p>
+    <h2 id="v-h" tabindex="-1">One spike, one alert</h2>
+    <div class="quick" role="group" aria-label="Quick scenarios"><span class="small">Try</span><button type="button" data-quick="v-60">60 in 4 minutes</button><button type="button" data-quick="v-bursts">Several bursts</button><button type="button" data-quick="v-steady">Steady spread</button></div>
+    <div id="v-result" aria-live="polite"></div>
+
+    <h3>Generate a burst</h3>
+    <div class="inputs i5">
+      <div class="fld"><label for="v-merchant">Merchant</label><select id="v-merchant"></select></div>
+      <div class="fld"><label for="v-count">Payments</label><input id="v-count" type="number" min="1" max="2000" step="1"><span class="ihint">Whole number, 1 to 2,000</span></div>
+      <div class="fld"><label for="v-amount">Typical amount</label><input id="v-amount" type="number" min="0.01" step="any"><span class="ihint">Merchant's currency, more than 0</span></div>
+      <div class="fld"><label for="v-window">Spread over, minutes</label><input id="v-window" type="number" min="0.1" max="2880" step="any"><span class="ihint">More than 0, up to 2,880</span></div>
+      <div class="fld"><label for="v-pattern">Pattern</label><select id="v-pattern"></select></div>
+    </div>
+    <div class="row-btn"><button class="primary" id="v-run" type="button">Run</button></div>
+    <p class="error" id="v-error" role="alert"></p>
+    <div id="v-out"></div>
+
+    <h3>Q4 workload</h3>
+    <div class="inputs i5">
+      <div class="fld"><label for="q-alerts">Alerts per quarter</label><input id="q-alerts" type="number" min="0" step="any"><span class="ihint">0 or more</span></div>
+      <div class="fld"><label for="q-min">Minutes per alert</label><input id="q-min" type="number" min="0" step="any"><span class="ihint">0 or more</span></div>
+      <div class="fld"><label for="q-hours">Analyst hours per quarter</label><input id="q-hours" type="number" min="0" step="any"><span class="ihint">All analysts, 0 or more</span></div>
+      <div class="fld"><label for="q-mult">Q4 volume</label><select id="q-mult"><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option><option value="custom">Custom</option></select></div>
+      <div class="fld" id="q-custom-fld" hidden><label for="q-custom">Custom multiple, ×</label><input id="q-custom" type="number" min="0" step="any"><span class="ihint">0 or more</span></div>
+    </div>
+    <p class="error" id="q-error" role="alert"></p>
+    <div id="q-out" aria-live="polite"></div>
+
+    <details class="tech"><summary>Technical detail</summary><div id="v-tech"></div></details>
+    <div class="next-row"><a class="next" href="#alerts">Next: 03 Alerts</a></div>
+  </section>
+
+  <!-- 03 -->
+  <section class="view" id="view-alerts" data-route="alerts" aria-labelledby="s-h" hidden>
+    <p class="eyebrow">03 Too many alerts, or cases missed</p>
+    <h2 id="s-h" tabindex="-1">Fewer alerts can miss more</h2>
+    <div class="quick" role="group" aria-label="Quick scenarios"><span class="small">Try</span><button type="button" data-quick="s-preset">Fewer alerts, lower recall</button></div>
+    <div id="s-result" aria-live="polite"></div>
+
+    <h3>Current versus proposed</h3>
+    <div class="two-col">
+      <div><p class="col-label">Current rule</p><p id="s-current" style="margin:0"></p></div>
+      <div><p class="col-label">Proposed rule</p>
+        <div class="inputs i2">
+          <div class="fld"><label for="r-amt">Alert at or above, S$</label><input id="r-amt" type="number" min="1" step="any"><span class="ihint">More than 0</span></div>
+          <div class="fld"><label for="r-vel">Or payments in 1 hour</label><input id="r-vel" type="number" min="1" step="1"><span class="ihint">Whole number, 1 or more</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="error" id="s-error" role="alert"></p>
+    <h3>Replayed on 300 payments</h3>
+    <div class="table-wrap"><table id="s-table"></table></div>
+
+    <h3>Analyst time</h3>
+    <div class="inputs i3">
+      <div class="fld"><label for="s-min">Minutes per alert</label><input id="s-min" type="number" min="0" step="any"><span class="ihint">0 or more</span></div>
+    </div>
+    <p class="error" id="s-min-error" role="alert"></p>
+    <div id="s-hours" aria-live="polite"></div>
+
+    <details class="tech"><summary>Technical detail</summary><div id="s-tech"></div></details>
+    <div class="next-row"><a class="next" href="#rule-changes">Next: 04 Rule changes</a></div>
+  </section>
+
+  <!-- 04 -->
+  <section class="view" id="view-rule-changes" data-route="rule-changes" aria-labelledby="o-h" hidden>
+    <p class="eyebrow">04 Rule changes take too long</p>
+    <h2 id="o-h" tabindex="-1">Days and hours, kept apart</h2>
+    <div class="quick" role="group" aria-label="Quick scenarios"><span class="small">Try</span><button type="button" data-quick="o-default">Default numbers</button></div>
+    <div id="o-result" aria-live="polite"></div>
+
+    <h3>Your numbers</h3>
+    <div class="inputs i5">
+      <div class="fld"><label for="o-n">Changes per quarter</label><input id="o-n" type="number" min="0" step="1"><span class="ihint">Whole number, 0 or more</span></div>
+      <div class="fld"><label for="o-td">Today, days to live</label><input id="o-td" type="number" min="0" step="any"><span class="ihint">Request, queue, test, release</span></div>
+      <div class="fld"><label for="o-th">Today, staff hours</label><input id="o-th" type="number" min="0" step="any"><span class="ihint">All teams, per change</span></div>
+      <div class="fld"><label for="o-dd">Analyst-made, days to live</label><input id="o-dd" type="number" min="0" step="any"><span class="ihint">Including testing and approval</span></div>
+      <div class="fld"><label for="o-dh">Analyst-made, staff hours</label><input id="o-dh" type="number" min="0" step="any"><span class="ihint">Including testing and approval</span></div>
+    </div>
+    <p class="error" id="o-error" role="alert"></p>
+    <div id="o-out"></div>
+
+    <details class="tech"><summary>Technical detail</summary><div id="o-tech"></div></details>
+    <div class="next-row"><a class="next" id="o-next" href="#impact">Back to Impact</a></div>
+  </section>
 </main>
 
-<script src="engine.js"></script>
+<footer class="disclaimer" role="contentinfo">
+  <div class="inner"><span>Illustrative data. Not Flagright's software, rules or figures.</span><a href="classic.html">Classic demo</a></div>
+</footer>
+
+<script src="lab.js"></script>
 <script>
 (function () {
   "use strict";
-  const { Engine, ApiError } = window.TxmMock;
-  const MIN = 60000, HOUR = 3600000;
-  const START = 1700000000000;
-
-  const CUSTOMERS = [
-    { kind: "CONSUMER", userId: "alice", name: "Alice Tan" },
-    { kind: "CONSUMER", userId: "ben", name: "Ben Lim" },
-    { kind: "BUSINESS", userId: "acme", name: "Acme Trading Pte Ltd" },
-    { kind: "BUSINESS", userId: "bad", name: "Test Sanctioned Person" },
-  ];
-  const COUNTRIES = [["SG", "Singapore"], ["HK", "Hong Kong"], ["TH", "Thailand"], ["ID", "Indonesia"],
-    ["MY", "Malaysia"], ["US", "United States"], ["KP", "North Korea (high-risk list)"], ["IR", "Iran (high-risk list)"]];
-
-  let engine, now, counter, truthById, sent;
-
+  const L = window.FlowLab;
   const $ = (id) => document.getElementById(id);
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
       if (k === "class") el.className = v;
       else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-      else el.setAttribute(k, v);
+      else if (v != null) el.setAttribute(k, v);
     }
-    for (const kid of kids.flat()) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
     return el;
   }
-  const fmt = (n) => Number(n).toLocaleString("en-SG");
-  const nameOf = (id) => (CUSTOMERS.find((c) => c.userId === id) || {}).name || id;
+  const fmt = L.fmt;
+  const money = (n, ccy) => `${ccy === "HKD" ? "HK$" : "S$"}${fmt(n)}`;
+  const whole = (n) => fmt(n, 0);
+  const fmt1 = (n) => Number.isInteger(n) ? fmt(n, 0) : fmt(n, 1);
+  const timeOf = (ts) => new Date(ts + 8 * L.HOUR).toISOString().slice(11, 19); // UTC+8 (SGT/HKT)
+  const num = (id) => { const v = $(id).value.trim(); return v === "" ? NaN : Number(v); };
+  const parseLoose = (raw) => { const v = String(raw).replace(/,/g, "").trim(); return v === "" ? NaN : Number(v); };
+  const explain = (rows) => h("dl", { class: "explain" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
+  const listAnd = (xs) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+  const displayName = (m) => m.name.replace(/\s*\(synthetic\)\s*$/, "");
+  const CHIP_TEXT = { FLAG: "Flag", ALLOW: "Allow", REVIEW: "Review" };
+  const chip = (d) => h("span", { class: `chip c-${d}` }, CHIP_TEXT[d]);
+  const stat = (n, l, extra) => h("div", { class: `stat${extra ? " " + extra : ""}` }, h("div", { class: "n" }, n), h("div", { class: "l" }, l));
+  const uses = (text, group) => h("p", { class: "uses" }, `Uses: ${text}. `, group ? h("a", { href: `#rules/${group}` }, "Edit rules") : null);
 
-  function reset() {
-    engine = new Engine();
-    engine.rules.amount_threshold.limit = Number($("limit").value) || 10000;
-    for (const c of CUSTOMERS) engine.createUser(c.kind, { userId: c.userId, name: c.name });
-    now = START; counter = 0; truthById = {}; sent = [];
-    $("results").replaceChildren(h("p", { class: "empty" }, "No payments yet. Try a scenario on the left."));
-    renderAlerts(); renderMetrics();
+  // ======================= Shared rule state =======================
+  const RULE_DEFAULTS = L.defaultRuleSettings();
+  let rules = L.defaultRuleSettings();
+  // Latest result of each scenario, read by the Impact map. null = inputs invalid.
+  const IMPACT = { m: undefined, v: undefined, q: undefined, s: undefined, o: undefined };
+  // Formatted numbers from the latest render of each scenario; popovers and tips read these. null = invalid.
+  const CTX = { m: null, v: null, q: null, s: null, o: null };
+  // Last popover kind per tab, echoed in that tab's interpretation box.
+  const LATEST = { merchants: null, spikes: null, alerts: null, changes: null };
+  const share = (x) => x == null ? "n/a" : L.pct(x);
+  const MIN_PER_ALERT_01 = L.Q4_DEFAULTS.minutesPerAlert;
+  const ST = L.STATUS, WD = L.WORDS;
+  const dotEl = () => h("span", { class: "dot", "aria-hidden": "true" });
+  // One status-tinted stat: number, label, then dot + status word (+ optional percent).
+  const tstat = (n, l, key, extra) => h("div", { class: `stat toned t-${ST[key].tone}` }, h("div", { class: "n" }, n), h("div", { class: "l" }, l),
+    h("div", { class: "w" }, dotEl(), ST[key].word, extra ? h("span", { class: "pc" }, extra) : null));
+  function banner(o) {
+    const st = ST[o.status];
+    return [
+      h("div", { class: "banner" },
+        h("div", { class: `status-panel t-${st.tone}` },
+          h("p", { class: "headline" }, dotEl(), h("strong", {}, `${st.word}:`), h("span", {}, o.headline)),
+          h("div", { class: "stats" }, o.stats)),
+        h("div", { class: "interp" },
+          h("dl", {},
+            h("div", { class: "interp-latest", hidden: LATEST[o.tab] ? null : "" }, h("dt", { style: "margin-top:0" }, "Just changed"), h("dd", { class: "latest-text" }, LATEST[o.tab] ? popText(LATEST[o.tab]) : "")),
+            h("dt", {}, "What you're seeing"), h("dd", {}, o.seeing),
+            h("dt", {}, "What it means"), h("dd", {}, o.means),
+            h("dt", {}, "What an analyst can do"), h("dd", {}, o.can, " ", h("a", { href: o.href }, o.link || "Edit"))),
+          o.foot ? h("p", { class: "interp-foot" }, "Illustrative: ", o.foot) : null)),
+      h("p", { class: "key" }, h("span", {}, "Key"),
+        o.key.map(([k, txt]) => h("span", { class: `key-i t-${ST[k].tone}` }, dotEl(), h("strong", {}, ST[k].word), txt || null))),
+    ];
   }
+  const timesText = (x) => x == null ? "n/a" : x >= 10 ? whole(x) : fmt1(Math.round(x * 10) / 10);
+  const ruleCfg = () => ({
+    trancheBounds: rules.trancheBounds.slice(),
+    b1Multiplier: rules.b1Multiplier,
+    minHistoryDays: rules.minHistoryDays,
+    fxToSGD: { SGD: 1, HKD: rules.fxHKD },
+  });
+  const velocityRules = () => L.velocityRulesFrom(rules.velocity);
 
-  function send(spec, suspicious) {
-    const id = `web-${++counter}`;
-    const tx = {
-      transactionId: id, type: "TRANSFER", timestamp: spec.ts,
-      originUserId: spec.origin, destinationUserId: spec.dest,
-      originAmountDetails: { transactionAmount: spec.amount, transactionCurrency: "SGD" },
-      destinationAmountDetails: { country: spec.country },
-    };
-    truthById[id] = !!suspicious;
-    let card;
-    try {
-      const res = engine.verifyTransaction(tx);
-      sent.push({ id, status: res.status });
-      card = h("div", { class: "result" },
-        h("div", { class: "line" },
-          h("span", { class: `chip ${res.status}` }, res.status),
-          h("strong", {}, `SGD ${fmt(spec.amount)}`),
-          h("span", {}, `${nameOf(spec.origin)} → ${nameOf(spec.dest)} (${spec.country})`)),
-        h("small", {}, res.hitRules.length
-          ? "Rules hit: " + res.hitRules.map((r) => `${r.ruleId} ${r.ruleName}`).join("; ")
-          : "No rules hit."),
-        h("details", {}, h("summary", {}, "Show the API-style response"), h("pre", {}, JSON.stringify(res, null, 2))));
-    } catch (e) {
-      delete truthById[id];
-      card = h("div", { class: "result error" }, h("strong", {}, "Rejected: "), e instanceof ApiError ? e.message : String(e));
-    }
-    const box = $("results");
-    if (box.querySelector(".empty")) box.replaceChildren();
-    box.prepend(card);
-    renderAlerts(); renderMetrics();
-  }
+  const POS = { test: (v) => Number.isFinite(v) && v > 0, msg: "must be more than 0" };
+  const INT1 = { test: (v) => Number.isInteger(v) && v >= 1, msg: "must be a whole number of 1 or more" };
+  const INT0 = { test: (v) => Number.isInteger(v) && v >= 0, msg: "must be a whole number of 0 or more" };
+  const WIN = { test: (v) => Number.isFinite(v) && v > 0 && v <= 2880, msg: "must be more than 0 and at most 2,880 minutes" };
 
-  function renderAlerts() {
-    const alerts = engine.listAlerts();
-    const box = $("alerts");
-    if (!alerts.length) { box.replaceChildren(h("p", { class: "empty" }, "No alerts yet.")); return; }
-    const rows = alerts.slice().reverse().map((a) => h("tr", {},
-      h("td", {}, a.alertId),
-      h("td", {}, a.transactionId),
-      h("td", {}, h("span", { class: `chip ${a.decision}` }, a.decision)),
-      h("td", {}, a.rules.join(", ")),
-      h("td", {}, a.status === "OPEN" ? "Open" : `Closed: ${a.outcome === "TRUE_POSITIVE" ? "true positive" : "false positive"}`),
-      h("td", { class: "actions" }, a.status === "OPEN" ? [
-        h("button", { onclick: () => { engine.closeAlert(a.alertId, "TRUE_POSITIVE"); renderAlerts(); } }, "True positive"),
-        h("button", { onclick: () => { engine.closeAlert(a.alertId, "FALSE_POSITIVE"); renderAlerts(); } }, "False positive"),
-      ] : "")));
-    box.replaceChildren(h("table", {},
-      h("thead", {}, h("tr", {}, ["Alert", "Transaction", "Decision", "Rules", "Status", "Analyst action"].map((t) => h("th", {}, t)))),
-      h("tbody", {}, rows)));
-  }
+  const spikeName = (minutes) => `Spike in ${L.windowLabel(minutes)}`;
+  const field = (label, unit, v, get, def, set, opts) => Object.assign({ label, unit, v, get, def, set }, opts || {});
+  const EDGE_FIELDS = [0, 1, 2, 3].map((i) => field(`R${i} to R${i + 1} edge`, "S$", POS,
+    () => rules.trancheBounds[i], () => RULE_DEFAULTS.trancheBounds[i], (v) => { rules.trancheBounds[i] = v; }, { grouped: true }));
 
-  function renderMetrics() {
-    let tp = 0, fp = 0, fn = 0, tn = 0;
-    for (const s of sent) {
-      const flagged = s.status !== "ALLOW", bad = truthById[s.id];
-      if (flagged && bad) tp++; else if (flagged) fp++; else if (bad) fn++; else tn++;
-    }
-    const alerts = tp + fp, positives = tp + fn;
-    const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "n/a");
-    const cell = (label, value) => h("div", { class: "metric" }, h("b", {}, value), h("span", {}, label));
-    $("metrics").replaceChildren(
-      cell("Precision (real alerts / all alerts)", pct(tp, alerts)),
-      cell("Recall (suspicious caught / all suspicious)", pct(tp, positives)),
-      cell("False positives", String(fp)),
-      cell("Missed suspicious payments", String(fn)));
-    $("metric-note").textContent = sent.length
-      ? `${sent.length} payments sent, ${alerts} alerts. Early payments in a pattern can't be flagged yet, so some misses are normal.`
-      : "Send some payments, tick \"actually suspicious\" where it applies, and these numbers fill in.";
-  }
-
-  const SCENARIOS = [
-    ["Normal payment", false, () => [{ origin: "alice", dest: "acme", amount: 450, country: "SG", ts: (now += MIN) }]],
-    ["Large legitimate payment", false, () => [{ origin: "alice", dest: "acme", amount: 14500, country: "SG", ts: (now += MIN) }]],
-    ["Large suspicious payment", true, () => [{ origin: "ben", dest: "acme", amount: 32000, country: "HK", ts: (now += MIN) }]],
-    ["Payment to high-risk country", true, () => [{ origin: "alice", dest: "ben", amount: 1800, country: "KP", ts: (now += MIN) }]],
-    ["Watchlist counterparty", true, () => [{ origin: "ben", dest: "bad", amount: 2500, country: "SG", ts: (now += MIN) }]],
-    ["Repeated just-under-limit (x3)", true, () => [0, 1, 2].map(() => ({ origin: "alice", dest: "acme", amount: 9500, country: "SG", ts: (now += 2 * HOUR) }))],
-    ["Rapid burst (x6)", true, () => [0, 1, 2, 3, 4, 5].map(() => ({ origin: "ben", dest: "acme", amount: 600, country: "SG", ts: (now += 2 * MIN) }))],
+  const GROUPS = [
+    { id: "merchant", title: "Merchant check", link: "merchants", linkText: "01 Merchants", rows: [
+      { id: "B1", name: "Unusual amount", what: "Against typical ticket",
+        fields: [field("Baseline multiple", "× typical ticket", POS, () => rules.b1Multiplier, () => RULE_DEFAULTS.b1Multiplier, (v) => { rules.b1Multiplier = v; })] },
+      { name: "Minimum history", what: "Below this, send to review",
+        fields: [field("Minimum history", "days", INT0, () => rules.minHistoryDays, () => RULE_DEFAULTS.minHistoryDays, (v) => { rules.minHistoryDays = v; })] },
+    ] },
+    { id: "spikes", title: "Spike checks", link: "spikes", linkText: "02 Spikes", note: "Each check counts payments in a rolling window.", rows:
+      RULE_DEFAULTS.velocity.map((r, i) => ({ id: r.id, ramp: i, nameFn: () => spikeName(rules.velocity[i].windowMinutes), what: "",
+        fields: [
+          field(`${r.id} count`, "payments in", INT1, () => rules.velocity[i].minCount, () => RULE_DEFAULTS.velocity[i].minCount, (v) => { rules.velocity[i].minCount = v; }),
+          field(`${r.id} window`, "min", WIN, () => rules.velocity[i].windowMinutes, () => RULE_DEFAULTS.velocity[i].windowMinutes, (v) => { rules.velocity[i].windowMinutes = v; }, { grouped: true, hoursHint: true }),
+        ] })) },
+    { id: "fx", title: "Currency", link: "merchants", linkText: "01 Merchants", rows: [
+      { name: "HKD to SGD", what: "Fixed rate, not a market rate",
+        fields: [field("HKD to SGD rate", "S$ per HK$1", POS, () => rules.fxHKD, () => RULE_DEFAULTS.fxHKD, (v) => { rules.fxHKD = v; })] },
+    ] },
+    { id: "alert", title: "Current alert rule", link: "alerts", linkText: "03 Alerts", rows: [
+      { name: "Large payment", what: "Alert at or above",
+        fields: [field("Large payment alert", "S$", POS, () => rules.alertRule.amountThreshold, () => RULE_DEFAULTS.alertRule.amountThreshold, (v) => { rules.alertRule.amountThreshold = v; }, { money: true })] },
+      { name: "Busy hour", what: "Or payments in the last hour",
+        fields: [field("Busy-hour alert", "payments", INT1, () => rules.alertRule.velocityCount, () => RULE_DEFAULTS.alertRule.velocityCount, (v) => { rules.alertRule.velocityCount = v; })] },
+    ] },
   ];
+  const allFields = [];
+  const showValue = (f) => (f.money || f.grouped) && Number.isInteger(f.get()) ? whole(f.get()) : String(f.get());
+  const hoursText = (m) => (m >= 60 && m % 60 === 0) ? `(${L.windowLabel(m)})` : "";
+
+  function makeInput(f, cls) {
+    const id = `rule-${allFields.length}`;
+    const isText = f.money || f.grouped;
+    const input = h("input", { id, class: `editable ${cls || ""}`, type: isText ? "text" : "number", step: "any", inputmode: isText ? "numeric" : "decimal", "aria-describedby": `${id}-err` });
+    const changed = h("span", { class: "tag-changed", hidden: "" }, "changed");
+    const err = h("div", { class: "row-error", id: `${id}-err` });
+    input.addEventListener("input", () => onRuleInput(f));
+    if (isText) input.addEventListener("blur", () => { if (!input.hasAttribute("aria-invalid")) input.value = showValue(f); });
+    Object.assign(f, { input, changed, err });
+    allFields.push(f);
+    return { id, input, changed, err };
+  }
+
+  // Built once so typing never loses focus; afterwards only values and labels change.
+  function buildRules() {
+    const root = $("rules-root");
+    // Amount bands: one bar, four editable edges
+    const errBox = h("div", { id: "band-errors" }, h("div", { class: "row-error", id: "amount-order" }));
+    const edges = h("div", { class: "band-edges" });
+    EDGE_FIELDS.forEach((f, i) => {
+      f.ruleKey = `edge${i}`;
+      const { id, input, changed, err } = makeInput(f);
+      errBox.append(err);
+      edges.append(h("div", { class: "edge", style: `left:${(i + 1) * 20}%` },
+        h("label", { for: id, class: "sr-only" }, `${f.label}, S$, inclusive`), input, h("div", {}, changed)));
+    });
+    root.append(h("div", { class: "rules-group", style: "margin-top:28px" },
+      h("div", { class: "group-head" }, h("h3", { id: "g-amount", tabindex: "-1" }, "Amount bands"), h("a", { href: "#merchants" }, "01 Merchants")),
+      h("div", { class: "bands" },
+        h("div", { class: "band-bar", role: "group", "aria-label": "Five amount bands, R0 smallest to R4 largest" },
+          [0, 1, 2, 3, 4].map((i) => h("div", { class: `b${i}` }, h("span", { class: "tip", tabindex: "0", "data-tip": `band:${i}` }, `R${i}`)))),
+        edges, errBox,
+        h("p", { class: "band-note" }, "A band gives context. It never raises an alert by itself."))));
+
+    for (const g of GROUPS) {
+      const tbody = h("tbody", {});
+      g.rows.forEach((r, ri) => {
+        const box = h("div", { class: "setting" });
+        r.fields.forEach((f, j) => {
+          f.ruleKey = `${g.id}-${ri}`;
+          const { id, input, changed, err } = makeInput(f);
+          if (f.hoursHint) f.hintEl = h("span", { class: "unit" }, "");
+          box.append(h("label", { for: id, class: "sr-only" }, `${f.label} (${f.unit})`), input, h("span", { class: "unit" }, f.unit), ...(f.hintEl ? [f.hintEl] : []), changed, err);
+        });
+        r.nameEl = h("span", {}, r.nameFn ? r.nameFn() : r.name);
+        tbody.append(h("tr", {},
+          h("td", { class: "name" }, r.ramp != null ? h("span", { class: "swatch", style: `background:var(--r${r.ramp})` }) : null, r.nameEl, r.id ? h("span", { class: "code tip", tabindex: "0", "data-tip": `rule:${r.id}` }, r.id) : null),
+          r.what ? h("td", { class: "what" }, r.what) : null,
+          h("td", {}, box)));
+      });
+      root.append(h("div", { class: "rules-group" },
+        h("div", { class: "group-head" }, h("h3", { id: `g-${g.id}`, tabindex: "-1" }, g.title), h("a", { href: `#${g.link}` }, g.linkText)),
+        g.note ? h("p", { class: "small group-note" }, g.note) : null,
+        h("table", { class: "rules" }, h("caption", { class: "sr-only" }, `${g.title}: rule, what it checks, setting`), tbody)));
+    }
+  }
+
+  function onRuleInput(f) {
+    const v = parseLoose(f.input.value);
+    if (!f.v.test(v)) {
+      f.err.textContent = `${f.label} ${f.v.msg}.`;
+      f.input.setAttribute("aria-invalid", "true");
+    } else {
+      f.err.textContent = ""; f.input.removeAttribute("aria-invalid");
+      f.set(v);
+    }
+    refreshRules();
+    renderRuleViews();
+  }
+
+  function refreshRules() {
+    let n = 0;
+    const changedRules = new Set();
+    for (const f of allFields) {
+      const isChanged = f.get() !== f.def();
+      f.changed.hidden = !isChanged;
+      f.input.classList.toggle("is-changed", isChanged);
+      if (isChanged) { n++; changedRules.add(f.ruleKey); }
+    }
+    for (const g of GROUPS) for (const r of g.rows) if (r.nameFn) r.nameEl.textContent = r.nameFn();
+    for (const f of allFields) if (f.hintEl) f.hintEl.textContent = hoursText(f.get());
+    const nr = changedRules.size;
+    $("changed-badge").hidden = nr === 0;
+    $("changed-n").textContent = `${nr} rule${nr === 1 ? "" : "s"} changed`;
+    let orderMsg = "";
+    try { L.trancheOf(0, rules.trancheBounds); } catch (e) { orderMsg = `${e.message} Scenario 01 is paused until this is fixed.`; }
+    $("amount-order").textContent = orderMsg;
+    $("changed-count").textContent = n ? `${n} changed from defaults` : "All at defaults";
+  }
+
+  function resetRules() {
+    rules = L.defaultRuleSettings();
+    for (const f of allFields) { f.input.value = showValue(f); f.err.textContent = ""; f.input.removeAttribute("aria-invalid"); }
+    refreshRules();
+    renderRuleViews();
+  }
+
+  function errorBlock(msg, group) {
+    return h("div", { class: "stats" }, h("p", { class: "error", role: "alert", style: "margin:0" }, `Cannot evaluate: ${msg} `,
+      group ? h("a", { href: `#rules/${group}` }, "Fix on the Rules page") : null));
+  }
+
+  // ======================= 01 Merchants =======================
+  function renderMerchants() {
+    $("p-error").textContent = "";
+    try {
+      const amount = num("p-amount");
+      if (Number.isFinite(amount) && Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) throw new L.LabError("Amount can have at most 2 decimal places.");
+      const c = ruleCfg();
+      const r = L.evaluatePayment({ merchantId: $("p-merchant").value, amount, currency: $("p-currency").value }, c);
+      const m = r.merchant, d = r.b1.decision;
+      const payLabel = r.currency === "SGD" ? "payment" : `payment, ${money(r.amount, r.currency)} at ${r.rate}`;
+      const second = d === "REVIEW"
+        ? stat(`${m.historyDays} days`, `history, needs ${c.minHistoryDays}`)
+        : stat(`S$${fmt(r.b1.limit)}`, `limit, ${c.b1Multiplier}× ticket`);
+      const decs = L.MERCHANTS.map((mm) => L.evaluateB1(mm, r.amountSGD, c).decision);
+      IMPACT.m = { newReviewed: L.evaluateB1(L.getMerchant("HK-NEW-003"), r.amountSGD, c).decision === "REVIEW", distinct: new Set(decs).size, amountSGD: r.amountSGD };
+      const x = { times: r.b1.limit != null ? timesText(L.ticketMultiple(r.amountSGD, r.b1.limit / c.b1Multiplier)) : "n/a",
+        mult: c.b1Multiplier, days: m.historyDays, min: c.minHistoryDays, amount: `S$${fmt(r.amountSGD)}`, merchant: displayName(m),
+        band: r.tranche.id, limit: r.b1.limit != null ? `S$${fmt(r.b1.limit)}` : "" };
+      CTX.m = Object.assign({}, x, { d, word: ST[d].word, evals: L.MERCHANTS.map((mm) => ({ id: mm.id, name: displayName(mm), days: mm.historyDays, b: L.evaluateB1(mm, r.amountSGD, c) })) });
+      $("m-result").replaceChildren(
+        ...banner({ tab: "merchants", status: d, headline: WD.merchants.headline[d](x),
+          stats: [stat(`S$${fmt(r.amountSGD)}`, payLabel), second, stat(h("span", { class: "tip", tabindex: "0", "data-tip": `band:${r.tranche.id.slice(1)}` }, r.tranche.id), "band, context only")],
+          seeing: WD.merchants.seeing(x), means: WD.merchants.means[d](x), can: WD.merchants.can(x), href: "#rules/merchant",
+          foot: WD.merchants.cost[d]({ min: MIN_PER_ALERT_01 }), key: [["ALLOW"], ["REVIEW"], ["FLAG"]] }),
+        uses(`amount bands, ${c.b1Multiplier}× typical ticket check, FX ${c.fxToSGD.HKD}`, "merchant"));
+
+      $("p-compare").replaceChildren(
+        h("caption", { class: "sr-only" }, "The same payment checked against each merchant"),
+        h("thead", {}, h("tr", {}, h("th", {}, "Merchant"), h("th", { class: "num hide-sm" }, "Typical ticket"), h("th", {}, "Result"), h("th", {}, "Why"))),
+        h("tbody", {}, L.MERCHANTS.map((mm) => {
+          const bb = L.evaluateB1(mm, r.amountSGD, c);
+          const why = bb.decision === "REVIEW" ? `Only ${mm.historyDays} days of history`
+            : bb.decision === "FLAG" ? `Above ${c.b1Multiplier}× typical (S$${fmt(bb.limit)})` : `Within ${c.b1Multiplier}× typical (S$${fmt(bb.limit)})`;
+          return h("tr", {},
+            h("td", {}, h("div", { style: "color:var(--ink)" }, displayName(mm)), h("div", { class: "small" }, `${mm.industry} · ${mm.country} · ${mm.historyDays} days history`)),
+            h("td", { class: "num hide-sm" }, mm.typicalTicket == null ? "Unknown" : money(mm.typicalTicket, mm.currency)),
+            h("td", {}, h("span", { class: `chip c-${bb.decision} tip`, tabindex: "0", "data-tip": `merchant:${mm.id}` }, CHIP_TEXT[bb.decision])),
+            h("td", {}, why));
+        })));
+
+      $("m-tech").replaceChildren(
+        explain([
+          ["Input", "Simulates one payment event from the platform."],
+          ["Conversion", r.currency === "SGD" ? "SGD, no conversion." : `${money(r.amount, r.currency)} × ${r.rate} = S$${fmt(r.amountSGD)} (fixed example rate).`],
+          [`Band ${r.tranche.id}`, h("div", {}, h("div", { class: "cond" }, r.tranche.condition), h("div", { class: "cond" }, r.tranche.evaluated))],
+          ["Merchant check B1", h("div", {}, h("div", { class: "cond" }, r.b1.condition), h("div", { class: "cond" }, r.b1.evaluated))],
+          ["Every merchant", h("div", {}, L.MERCHANTS.map((mm) => h("div", { class: "cond" }, `${mm.id}: ${L.evaluateB1(mm, r.amountSGD, c).evaluated}`)))],
+          ["Band edges", "Inclusive: an amount on an edge takes the lower band."],
+        ]),
+        h("pre", {}, JSON.stringify({
+          _note: "Illustrative payload. Field names modelled on public API docs; not an authentic request.",
+          transactionId: "SIM-PAY-0001", type: "PAYMENT", timestamp: L.T0,
+          originAmountDetails: { transactionAmount: r.amount, transactionCurrency: r.currency, country: m.country },
+          metadata: { merchantId: m.id, channel: m.channels[0], amountSGD: r.amountSGD, fxRateToSGD: r.rate },
+        }, null, 2)));
+    } catch (e) {
+      if (!(e instanceof L.LabError)) throw e;
+      const ruleProblem = /Tranche|FX|multiplier/i.test(e.message);
+      if (!ruleProblem) $("p-error").textContent = e.message;
+      $("m-result").replaceChildren(errorBlock(e.message, ruleProblem ? "amount" : null));
+      $("p-compare").replaceChildren(); $("m-tech").replaceChildren();
+      IMPACT.m = null; CTX.m = null;
+    }
+    renderImpact();
+  }
+
+  // ======================= 02 Spikes =======================
+  let highlightRule = "V1";
+  function renderSpikes() {
+    $("v-error").textContent = "";
+    const vr = velocityRules();
+    try {
+      const burst = L.generateBurst({ merchantId: $("v-merchant").value, count: num("v-count"), amount: num("v-amount"),
+        windowMinutes: num("v-window"), pattern: $("v-pattern").value });
+      const results = L.evaluateVelocity(burst.events, vr);
+      const alert = L.aggregateAlert(burst, results);
+      const m = burst.merchant, n = burst.events.length;
+      const firedIds = results.filter((r) => r.fired).map((r) => r.ruleId);
+      const firedLabels = results.filter((r) => r.fired).map((r) => r.label);
+      IMPACT.v = { alert: !!alert, fired: firedIds.length, total: results.length, n, spread: L.windowLabel(num("v-window")), merchant: displayName(burst.merchant) };
+      const last = burst.events[n - 1].timestamp;
+      const span = Math.max(burst.windowMs, last - burst.start, 1);
+      const spreadTxt = L.windowLabel(num("v-window"));
+
+      const vx = { fired: firedIds.length, total: results.length, n: whole(n), spread: spreadTxt, merchant: displayName(m), windows: listAnd(firedLabels) };
+      CTX.v = Object.assign({}, vx, { word: ST[L.spikeStatus(firedIds.length)].word, results });
+      $("v-result").replaceChildren(
+        ...banner({ tab: "spikes", status: L.spikeStatus(firedIds.length), headline: WD.spikes.headline(vx),
+          stats: [stat(alert ? "1" : "0", alert ? "alert" : "alerts"),
+            stat(`${firedIds.length} of ${results.length}`, firedIds.length ? `checks fired · ${firedIds.join(" ")}` : "checks fired"),
+            stat(whole(n), `payments over ${spreadTxt}`)],
+          seeing: WD.spikes.seeing(vx), means: WD.spikes.means(vx), can: WD.spikes.can(vx), href: "#rules/spikes",
+          key: [["Quiet", "0 checks"], ["Watch", "1–2"], ["Elevated", "3–4"], ["High", "5"]] }),
+        uses(`spike checks ${vr.map((r) => r.id).join(", ")}`, "spikes"));
+
+      if (!results.some((r) => r.ruleId === highlightRule)) highlightRule = results[0].ruleId;
+      const hl = results.find((r) => r.ruleId === highlightRule);
+      const W = 1000, H = 100, x = (t) => 10 + ((t - burst.start) / span) * (W - 20);
+      const NS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(NS, "svg");
+      for (const [k, v] of Object.entries({ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", class: "timeline", role: "img",
+        "aria-label": `Timeline of ${n} payments from ${timeOf(burst.start)} to ${timeOf(last)}. Shaded: busiest ${hl.label} window for ${hl.ruleId}, ${hl.maxCount} payments.` })) svg.setAttribute(k, v);
+      const add = (tag, a) => { const el = document.createElementNS(NS, tag); for (const k in a) el.setAttribute(k, a[k]); svg.append(el); return el; };
+      if (hl.peakEnd != null) {
+        const x0 = Math.max(10, x(hl.peakEnd - hl.windowMs)), x1 = x(hl.peakEnd);
+        add("rect", { x: x0, y: 4, width: Math.max(2, x1 - x0), height: H - 8, fill: "rgba(20,104,247,0.22)", stroke: "#1468F7", "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
+      }
+      for (const e of burst.events) add("line", { x1: x(e.timestamp), y1: 14, x2: x(e.timestamp), y2: H - 6, stroke: "#52545D", "stroke-opacity": 0.6, "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
+
+      const peakHour = results.find((r) => r.windowMs === L.HOUR);
+      const baseline = m.typicalPerHour == null
+        ? `No normal rate yet for ${displayName(m)}.`
+        : peakHour ? `Busiest hour ${peakHour.maxCount}, typical ${m.typicalPerHour} (${fmt(peakHour.maxCount / m.typicalPerHour, 1)}×).`
+        : `Typical: ${m.typicalPerHour} an hour.`;
+
+      const pick = (id) => { highlightRule = id; renderSpikes(); };
+      $("v-out").replaceChildren(
+        h("h3", {}, "Timeline"),
+        svg,
+        h("div", { class: "axis", "aria-hidden": "true" }, [burst.start, burst.start + span / 2, burst.start + span].map((t) => h("span", {}, timeOf(Math.round(t))))),
+        h("p", { class: "small" }, `Shaded: busiest ${hl.label}. Select a row to move it.`),
+        h("h3", {}, "Which checks fired"),
+        h("div", { class: "table-wrap" }, h("table", {},
+          h("caption", { class: "sr-only" }, "Each spike check, its setting, the busiest window count and the result"),
+          h("thead", {}, h("tr", {}, h("th", {}, "Check"), h("th", { class: "num" }, "Needs"), h("th", { class: "num" }, "Busiest"), h("th", {}, "Result"))),
+          h("tbody", {}, results.map((r, i) => h("tr", {
+              class: `pick${r.ruleId === highlightRule ? " sel" : ""}`, tabindex: "0", "aria-label": `Show the busiest window for ${r.ruleId} on the timeline`,
+              onclick: () => pick(r.ruleId), onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(r.ruleId); } } },
+            h("td", {}, h("span", { class: "swatch", style: `background:var(--r${i})` }), spikeName(r.windowMs / L.MIN), h("span", { class: "code tip", tabindex: "0", "data-tip": `rule:${r.ruleId}` }, r.ruleId)),
+            h("td", { class: "num" }, whole(r.minCount)),
+            h("td", { class: "num" }, whole(r.maxCount)),
+            h("td", {}, h("span", { class: `chip ${r.fired ? "c-fired" : "c-clear"} tip`, tabindex: "0", "data-tip": `result:${r.ruleId}` }, r.fired ? "Fired" : "Not fired"))))))),
+        h("p", { class: "small", style: "margin-top:12px" }, baseline));
+
+      const total = burst.events.reduce((s, e) => s + e.amount, 0);
+      $("v-tech").replaceChildren(
+        explain([
+          ["Rolling window", "(t − window, t]: a payment exactly one window earlier is outside."],
+          ["Conditions", h("div", {}, results.map((r) => h("div", { class: "cond" }, `${r.ruleId}: ${r.condition}; ${r.evaluated}`)))],
+          ["Busiest windows", results.map((r) => r.peakEnd == null ? `${r.ruleId}: none` : `${r.ruleId}: ${r.label} ending ${timeOf(r.peakEnd)}`).join(" · ")],
+          ["Totals", `${whole(n)} payments, ${money(total, m.currency)} in total, average ${money(total / n, m.currency)}. Pattern: ${L.PATTERN_LABELS[burst.pattern]}. Times UTC+8.`],
+          ["Alert record", alert ? `${alert.alertId}, dedup key ${alert.dedupKey}, payments ${alert.firstEvent} to ${alert.lastEvent}.` : "No alert record."],
+          ["Seed", "Fixed: same inputs, same payments."],
+        ]),
+        h("pre", {}, JSON.stringify(burst.events.slice(0, 5).map((e) => Object.assign({}, e, { timeUTC8: timeOf(e.timestamp) })), null, 2)));
+    } catch (e) {
+      if (!(e instanceof L.LabError)) throw e;
+      const ruleProblem = /^Rule V/.test(e.message);
+      if (!ruleProblem) $("v-error").textContent = e.message;
+      $("v-result").replaceChildren(errorBlock(e.message, ruleProblem ? "spikes" : null));
+      $("v-out").replaceChildren(); $("v-tech").replaceChildren();
+      IMPACT.v = null; CTX.v = null;
+    }
+    renderImpact();
+  }
+
+  const multTxt = (m) => `${fmt1(m)}×`;
+  function renderQ4() {
+    $("q-error").textContent = "";
+    const custom = $("q-mult").value === "custom";
+    $("q-custom-fld").hidden = !custom;
+    try {
+      const input = { alertsPerQuarter: num("q-alerts"), minutesPerAlert: num("q-min"), analystHoursPerQuarter: num("q-hours") };
+      const mult = custom ? num("q-custom") : Number($("q-mult").value);
+      const sel = L.q4Workload(Object.assign({}, input, { multiplier: mult }));
+      const mults = L.Q4_MULTIPLIERS.slice();
+      if (!mults.includes(mult)) mults.push(mult);
+      const rows = L.q4Scenarios(input, mults);
+      IMPACT.q = sel;
+      CTX.q = { mult: multTxt(mult), needed: fmt1(sel.hoursNeeded), cap: fmt1(sel.capacityHours), short: sel.shortHours, shortText: fmt1(sel.shortHours), spareText: fmt1(sel.spareHours) };
+      const scale = Math.max(input.analystHoursPerQuarter, ...rows.map((x) => x.hoursNeeded)) || 1;
+      const gapTxt = (x) => x.shortHours > 0 ? `${fmt1(x.shortHours)} short` : x.spareHours > 0 ? `${fmt1(x.spareHours)} spare` : "exactly enough";
+      $("q-out").replaceChildren(
+        h("div", { class: "stats", style: "margin-top:16px" },
+          stat(fmt1(sel.hoursNeeded), `hours needed at ${multTxt(mult)}`),
+          stat(fmt1(sel.shortHours > 0 ? sel.shortHours : sel.spareHours), sel.shortHours > 0 ? "hours short" : "hours spare"),
+          stat(fmt1(sel.capacityHours), "analyst hours available")),
+        h("div", { class: "bars", role: "img", "aria-label": rows.map((x) => `${multTxt(x.multiplier)}: ${fmt1(x.hoursNeeded)} hours needed, ${gapTxt(x)}`).join("; ") },
+          rows.map((x) => h("div", { class: `bar-row${x.multiplier === mult ? " sel" : ""}` },
+            h("span", { class: "bar-l" }, multTxt(x.multiplier)),
+            h("div", { class: "bar-track" },
+              h("div", { class: "bar", style: `width:${(x.hoursNeeded / scale) * 100}%` }),
+              h("div", { class: "cap", style: `left:calc(${(input.analystHoursPerQuarter / scale) * 100}% - 1px)` })),
+            h("span", { class: "bar-v" }, `${fmt1(x.hoursNeeded)} h · ${gapTxt(x)}`)))),
+        h("p", { class: "small", style: "margin-top:12px" },
+          `Black line: ${fmt1(input.analystHoursPerQuarter)} analyst hours. One quarter, three months. Never multiplied by 12.`));
+    } catch (e) {
+      if (!(e instanceof L.LabError)) throw e;
+      $("q-error").textContent = e.message;
+      $("q-out").replaceChildren();
+      IMPACT.q = null; CTX.q = null;
+    }
+    renderImpact();
+  }
+
+
+  // ======================= 03 Alerts =======================
+  let dataset = L.buildDataset();
+  function renderAlerts() {
+    $("s-error").textContent = "";
+    const cur = rules.alertRule;
+    $("s-current").replaceChildren(`S$${whole(cur.amountThreshold)}+, or ${whole(cur.velocityCount)}+ payments an hour. `,
+      h("a", { href: "#rules/alert" }, "Edit"));
+    try {
+      const pr = { amountThreshold: num("r-amt"), velocityCount: num("r-vel") };
+      const c = L.compare(cur, pr, dataset);
+      const a = c.existing, p = c.proposed;
+      const alertPct = c.alertChange == null ? null : Math.round(Math.abs(c.alertChange) * 100);
+      const missedMore = p.fn - a.fn;
+      const recallWorse = !!c.warning;
+
+      // Analyst time: false alarms avoided × minutes per alert. Real-problem alerts are not counted.
+      $("s-min-error").textContent = "";
+      let rel = null;
+      try { rel = L.hoursReleased({ falseAlarmsBefore: a.fp, falseAlarmsAfter: p.fp, minutesPerAlert: num("s-min") }); }
+      catch (err) { if (!(err instanceof L.LabError)) throw err; $("s-min-error").textContent = err.message; }
+      const relTxt = !rel ? "Fix minutes per alert to see this."
+        : rel.hours > 0 ? `${fmt1(rel.hours)} analyst hours released on these 300 payments (${rel.falseAlarmsAvoided} false alarms avoided × ${num("s-min")} min).`
+        : rel.hours < 0 ? `${fmt1(-rel.hours)} more analyst hours on these 300 payments (${-rel.falseAlarmsAvoided} more false alarms × ${num("s-min")} min).`
+        : "No analyst hours released: false alarms unchanged.";
+      const alertsDir = p.alerts < a.alerts ? "down" : p.alerts > a.alerts ? "up" : "same";
+      const drop = L.recallDropPoints(a.recall, p.recall);
+      const ruleTxt = (q) => `S$${whole(q.amountThreshold)} or ${whole(q.velocityCount)} an hour`;
+      const sx = { dir: alertsDir, alertPct, drop: drop == null ? 0 : drop, missed: missedMore, proposed: ruleTxt(pr),
+        a: a.alerts, b: p.alerts, ra: share(a.recall), rb: share(p.recall), hours: rel ? fmt1(Math.max(0, rel.hours)) : "?", hoursText: relTxt };
+      const better = (good, bad) => good ? "Better" : bad ? "Worse" : "Same";
+      CTX.s = Object.assign({}, sx, { word: ST[L.recallSeverity(a.recall, p.recall)].word, relOk: !!rel, minutes: fmt1(num("s-min")) });
+      $("s-result").replaceChildren(
+        ...banner({ tab: "alerts", status: L.recallSeverity(a.recall, p.recall), headline: WD.alerts.headline(sx),
+          stats: [tstat(`${a.alerts} → ${p.alerts}`, "alerts", better(p.alerts < a.alerts, p.alerts > a.alerts)),
+            tstat(`${share(a.recall)} → ${share(p.recall)}`, "share of real problems caught", better(drop < 0, drop > 0)),
+            tstat(`${a.fn} → ${p.fn}`, "real problems missed", better(p.fn < a.fn, p.fn > a.fn))],
+          seeing: WD.alerts.seeing(sx), means: WD.alerts.means(sx), can: WD.alerts.can(sx), href: "#rules/alert",
+          foot: WD.alerts.cost(sx),
+          key: [["Quiet", "no drop"], ["Watch", "up to 10 pts"], ["Elevated", "11–25 pts"], ["High", "over 25 pts"], ["Better"], ["Worse"]] }),
+        uses(`current alert rule, S$${whole(cur.amountThreshold)} or ${whole(cur.velocityCount)} payments an hour`, "alert"));
+
+      const row = (label, code, hint, va, vb) => h("tr", {}, h("td", {}, label, code ? h("span", { class: "code" }, code) : null, hint ? h("div", { class: "small" }, hint) : null), h("td", { class: "num" }, va), h("td", { class: "num" }, vb));
+      $("s-table").replaceChildren(
+        h("caption", { class: "sr-only" }, "Current rule and proposed rule replayed on the same 300 labelled payments"),
+        h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", { class: "num" }, "Current rule"), h("th", { class: "num" }, "Proposed rule"))),
+        h("tbody", {},
+          row("Alerts raised", null, "The analyst workload", String(a.alerts), String(p.alerts)),
+          row("Real problems caught", "TP", "Alerts on a known real problem", String(a.tp), String(p.tp)),
+          row("False alarms", "FP", "Alerts on a normal payment", String(a.fp), String(p.fp)),
+          row("Real problems missed", "FN", "Known real problems with no alert", String(a.fn), String(p.fn)),
+          row("Share of real problems caught", "recall", "Real problems caught ÷ all real problems", share(a.recall), share(p.recall))));
+
+      $("s-hours").replaceChildren(recallWorse
+        ? h("p", { class: "hours-muted" }, relTxt, ` Not a saving while ${missedMore} more real problem${missedMore === 1 ? " is" : "s are"} missed.`)
+        : h("p", { class: "verdict" }, relTxt));
+      IMPACT.s = { alertPct, alertsDir, recallA: a.recall, recallB: p.recall, warning: recallWorse, missedMore };
+
+      $("s-tech").replaceChildren(
+        explain([
+          ["Dataset", "300 example payments, 30 real problems. Fixed seed."],
+          ["Hours released", "False alarms avoided × minutes per alert. Only false alarms count."],
+          ["Rule shape", "Alert if amount ≥ A, or payments in last hour ≥ N."],
+          ["Terms", "Caught = TP. False alarms = FP. Missed = FN. Quiet normal = TN."],
+          ["Recall", `TP ÷ (TP + FN): ${a.tp} ÷ ${a.tp + a.fn} = ${share(a.recall)}, then ${p.tp} ÷ ${p.tp + p.fn} = ${share(p.recall)}. n/a if no real problems.`],
+          ["Precision", `TP ÷ (TP + FP): ${share(a.precision)}, then ${share(p.precision)}. n/a if no alerts.`],
+          ["TN", `${a.tn}, then ${p.tn}.`],
+          ["Engine message", c.warning || "No trade-off warning."],
+          ["Limits", "Example labels; 6 real problems no rule here can see. Not proof of live performance."],
+        ]));
+    } catch (e) {
+      if (!(e instanceof L.LabError)) throw e;
+      $("s-error").textContent = e.message;
+      $("s-result").replaceChildren(errorBlock(e.message, null));
+      $("s-table").replaceChildren(); $("s-tech").replaceChildren(); $("s-hours").replaceChildren();
+      IMPACT.s = null; CTX.s = null;
+    }
+    renderImpact();
+  }
+
+  // ======================= 04 Rule changes =======================
+  function renderChanges() {
+    $("o-error").textContent = "";
+    try {
+      const o = L.ownership({ changesPerQuarter: num("o-n"), todayDays: num("o-td"), todayHours: num("o-th"), directDays: num("o-dd"), directHours: num("o-dh") });
+      const n = num("o-n");
+      const e = o.elapsed, l = o.labour;
+      const diff = (d, unit, better, worse) => d > 0 ? `${fmt1(d)} ${unit} ${better}` : d < 0 ? `${fmt1(-d)} ${unit} ${worse}` : `no difference in ${unit}`;
+      // Saved shown in green with the percent beside; slower shown in amber and called "more".
+      const savedStat = (diff, before, after, unit, lessWord, moreWord) => {
+        const pc = L.percentChange(before, after), pcTxt = (w) => pc == null ? "" : ` · ${pc}% ${w}`;
+        if (diff > 0) return tstat(`${fmt1(diff)} ${unit}`, `${lessWord} per change (${fmt1(before)} → ${fmt1(after)})`, "Saved", pcTxt(lessWord));
+        if (diff < 0) return tstat(`${fmt1(-diff)} ${unit}`, `more per change (${fmt1(before)} → ${fmt1(after)})`, "More", pcTxt(moreWord));
+        return tstat(`0 ${unit}`, `no change per change (${fmt1(before)} → ${fmt1(after)})`, "Same");
+      };
+      const dd = e.perChange.difference, hd = l.perChange.difference;
+      const part = (d, unit, less, more) => d > 0 ? `${fmt1(d)} ${unit} ${less}` : d < 0 ? `${fmt1(-d)} ${unit} more` : `no change in ${unit}`;
+      const ox = { daysPart: part(dd, "days", "sooner"), hoursPart: hd > 0 ? `${fmt1(hd)} fewer staff hours` : hd < 0 ? `${fmt1(-hd)} more staff hours` : "the same staff hours", n: whole(n),
+        td: fmt1(e.perChange.today), th: fmt1(l.perChange.today), dd: fmt1(e.perChange.direct), dh: fmt1(l.perChange.direct),
+        qd: fmt1(l.quarterTotal.direct), qt: fmt1(l.quarterTotal.today) };
+      CTX.o = Object.assign({}, ox, { word: ST[dd < 0 || hd < 0 ? "Slower" : dd === 0 && hd === 0 ? "Same" : "Faster"].word });
+      $("o-result").replaceChildren(
+        ...banner({ tab: "changes", status: dd < 0 || hd < 0 ? "Slower" : dd === 0 && hd === 0 ? "Same" : "Faster", headline: WD.changes.headline(ox),
+          stats: [savedStat(dd, e.perChange.today, e.perChange.direct, "days", "sooner", "more"),
+            savedStat(hd, l.perChange.today, l.perChange.direct, "hours", "fewer hours", "more hours")],
+          seeing: WD.changes.seeing(ox), means: WD.changes.means(ox), can: WD.changes.can(ox), href: "#rules", link: "Rules",
+          key: [["Saved", "less time"], ["More", "more time"]] }),
+        uses("only the numbers you enter", null));
+
+      const block = (title, unit, data, quarterRow) => h("div", {},
+        h("p", { class: "col-label" }, title),
+        h("table", {},
+          h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", { class: "num" }, "Today"), h("th", { class: "num" }, "Analyst-made"))),
+          h("tbody", {},
+            h("tr", {}, h("td", {}, "Per change"), h("td", { class: "num" }, `${fmt1(data.perChange.today)} ${unit}`), h("td", { class: "num" }, `${fmt1(data.perChange.direct)} ${unit}`)),
+            quarterRow ? h("tr", {}, h("td", {}, `Per quarter (${n})`), h("td", { class: "num" }, `${fmt1(data.quarterTotal.today)} ${unit}`), h("td", { class: "num" }, `${fmt1(data.quarterTotal.direct)} ${unit}`)) : null)));
+      $("o-out").replaceChildren(h("h3", {}, "Per change, per quarter"),
+        h("div", { class: "two-col" }, block("Days to live", "days", e, false), block("Staff hours", "hours", l, true)));
+
+      IMPACT.o = { d1: e.perChange.today, d2: e.perChange.direct, h1: l.quarterTotal.today, h2: l.quarterTotal.direct };
+      $("o-tech").replaceChildren(explain([
+        ["Defaults", "Placeholders. Use the prospect's figures."],
+        ["Per quarter", `Changes per quarter × per-change figure. Days: ${n} × ${e.perChange.today} = ${fmt1(e.quarterTotal.today)} today, ${n} × ${e.perChange.direct} = ${fmt1(e.quarterTotal.direct)} analyst-made. Hours: ${n} × ${l.perChange.today} = ${fmt1(l.quarterTotal.today)} today, ${n} × ${l.perChange.direct} = ${fmt1(l.quarterTotal.direct)} analyst-made.`],
+        ["Quarter difference", `${diff(e.quarterTotal.difference, "change-days", "less waiting", "more waiting")}; ${diff(l.quarterTotal.difference, "staff hours", "released", "added")}.`],
+        ["Per quarter days", `Combined waiting, changes overlap: ${fmt1(e.quarterTotal.today)} today, ${fmt1(e.quarterTotal.direct)} analyst-made.`],
+        ["Why separate", "Days are exposure. Hours are effort, not cash."],
+        ["What stays", "Testing and approval stay. Unsupported changes still need engineering."],
+      ]));
+    } catch (err) {
+      if (!(err instanceof L.LabError)) throw err;
+      $("o-error").textContent = err.message;
+      $("o-result").replaceChildren(errorBlock(err.message, null));
+      $("o-out").replaceChildren(); $("o-tech").replaceChildren();
+      IMPACT.o = null; CTX.o = null;
+    }
+    renderImpact();
+  }
+
+  // ======================= Impact map =======================
+  const BRANCHES = [
+    { n: "01", title: "New or unusual merchants", route: "merchants", owner: "Analyst proposes", headline: "A new merchant gets a person's review, not a guess" },
+    { n: "02", title: "Sudden spikes in volume", route: "spikes", owner: "Analyst proposes", headline: "A burst becomes one alert, not a flood" },
+    { n: "03", title: "Too many alerts, or cases missed", route: "alerts", owner: "Needs approval", headline: "See what a change would miss before you approve it" },
+    { n: "04", title: "Rule changes take too long", route: "rule-changes", owner: "Needs approval", headline: "Rule changes go live in days, not weeks" },
+  ];
+  const TONE_INK = { better: "#1E6B34", worse: "#B3261A", neutral: "#131313" };  // text-safe on white
+  const OWNER_DOT = { "Analyst proposes": "#2E7D32", "Needs approval": "#C98A00" };
+  // Wrap by measured width so headlines never spill out of their card.
+  const measureCtx = document.createElement("canvas").getContext("2d");
+  function wrapByWidth(text, font, maxW) {
+    measureCtx.font = font;
+    const lines = []; let cur = "";
+    for (const w of text.split(" ")) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (cur && measureCtx.measureText(next).width > maxW) { lines.push(cur); cur = w; } else cur = next;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  const moneyShort = (n) => `S$${Number.isInteger(n) ? whole(n) : fmt(n)}`;
+  // Each branch: one big figure, a supporting line (with a status word when coloured), a note.
+  function branchFigures() {
+    const { m, v, q, s, o } = IMPACT;
+    const fix = (t) => ({ big: "—", line: { text: `Check the inputs on ${t}`, tone: "neutral" }, note: "" });
+    const st = (better, worse) => better ? "better" : worse ? "worse" : "neutral";
+    const word = { better: "Better: ", worse: "Worse: ", neutral: "" };
+    const out = [];
+    out.push(m ? { big: moneyShort(m.amountSGD),
+      line: { text: m.distinct > 1 ? `${m.distinct} different answers` : "Same answer everywhere", tone: "neutral" },
+      note: m.newReviewed ? "New merchant: reviewed, not guessed" : "New merchant: not sent to review" } : fix("01"));
+    out.push(v ? { big: `${whole(v.n)} payments`, line: { text: `${v.fired} of ${v.total} checks fire`, tone: "neutral" },
+      note: q ? (q.shortHours > 0 ? `At ${multTxt(q.multiplier)} peak: ${fmt1(q.shortHours)} hours short` : `At ${multTxt(q.multiplier)} peak: ${fmt1(q.spareHours)} hours spare`) : "Check the Q4 inputs on 02" } : fix("02"));
+    if (s) {
+      const tone = st(s.recallB > s.recallA, s.warning);
+      out.push({ big: s.alertsDir === "same" ? "0% alerts" : `${s.alertsDir === "down" ? "−" : "+"}${s.alertPct == null ? "?" : s.alertPct}% alerts`,
+        line: { text: `${word[tone]}${share(s.recallA)} to ${share(s.recallB)} caught`, tone },
+        note: s.missedMore > 0 ? `${s.missedMore} more real problem${s.missedMore === 1 ? "" : "s"} missed` : "No more real problems missed" });
+    } else out.push(fix("03"));
+    if (o) {
+      const tone = st(o.h2 < o.h1, o.h2 > o.h1);
+      out.push({ big: `${fmt1(o.d1)} to ${fmt1(o.d2)} days`, line: { text: `${word[tone]}${fmt1(o.h1)} to ${fmt1(o.h2)} hours`, tone },
+        note: "Days per change, hours per quarter" });
+    } else out.push(fix("04"));
+    return out;
+  }
+  const narrowMap = window.matchMedia("(max-width: 640px)");
+  function wrapWords(text, max) {
+    const lines = []; let cur = "";
+    for (const w of text.split(" ")) { if ((cur + " " + w).trim().length > max && cur) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim(); }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function renderImpact() {
+    const host = $("i-map");
+    if (!host) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (tag, a, parent, txt) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; if (parent) parent.append(e); return e; };
+    const narrow = narrowMap.matches;
+    const BW = 340, HH = 44;
+    // Benefit headline (large), then the live number as a smaller proof line.
+    const HFS = 22, HLH = 27, serif = getComputedStyle(document.documentElement).getPropertyValue("--serif").trim() || "Georgia, serif";
+    const heads = BRANCHES.map((b) => wrapByWidth(b.headline, `600 ${HFS}px ${serif}`, BW - 28));
+    const maxLines = Math.max(...heads.map((x) => x.length));
+    const BH = 30 + HLH * (maxLines - 1) + 110, TH = HH + BH;
+    const ROW2 = 20 + TH + 56;
+    const W = narrow ? 360 : 1200;
+    const C = narrow ? { x: 10, y: 10, w: 340, h: 150 } : { x: 450, y: (20 + TH + 56 + TH + 20) / 2 - 80, w: 300, h: 160 };
+    const pos = narrow
+      ? BRANCHES.map((_, i) => ({ x: 10, y: C.y + C.h + 30 + i * (TH + 22) }))
+      : [{ x: 30, y: 20 }, { x: 30, y: ROW2 }, { x: 830, y: 20 }, { x: 830, y: ROW2 }];
+    const H = narrow ? pos[3].y + TH + 10 : ROW2 + TH + 20;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "map", role: "group", "aria-label": "Impact map: one goal, four scenarios. Select a branch to open it." });
+    const figs = branchFigures();
+
+    if (narrow) el("line", { x1: 26, y1: C.y + C.h, x2: 26, y2: pos[3].y, stroke: "#C9CCD1", "stroke-width": 1.5 }, svg);
+    else pos.forEach((p, i) => {
+      const left = i < 2, sx = left ? C.x : C.x + C.w, sy = C.y + C.h / 2, ex = left ? p.x + BW : p.x, ey = p.y + TH / 2;
+      const mx = (sx + ex) / 2;
+      el("path", { d: `M${sx},${sy} C${mx},${sy} ${mx},${ey} ${ex},${ey}`, fill: "none", stroke: "#C9CCD1", "stroke-width": 1.5 }, svg);
+    });
+
+    // Centre: a short supporting line stating the hypothesis
+    el("rect", { x: C.x, y: C.y, width: C.w, height: C.h, rx: 6, fill: "#FFFFFF", stroke: "#1468F7", "stroke-width": 2 }, svg);
+    const cl = wrapWords("Hypothesis: you can handle a peak without adding analysts or catching less. Test it with your numbers.", narrow ? 38 : 36);
+    const cfs = narrow ? 16 : 17, lh = cfs * 1.35, blockH = cl.length * lh;
+    const top = C.y + (C.h - blockH) / 2 + cfs * 0.95;
+    cl.forEach((line, k) => el("text", { x: C.x + C.w / 2, y: top + k * lh, "text-anchor": "middle", "font-size": cfs }, svg, line));
+
+    BRANCHES.forEach((b, i) => {
+      const p = pos[i], f = figs[i], by = p.y + HH;
+      const a = el("a", { href: `#${b.route}`, "aria-label": `${b.n} ${b.title}. ${b.headline}. ${f.big}, ${f.line.text}. ${f.note}. Example: ${b.owner}. Open ${b.n}.` }, svg);
+      el("title", {}, a, `Open ${b.n} ${b.title}`);
+      el("rect", { class: "ring", x: p.x - 6, y: p.y - 6, width: BW + 12, height: TH + 12, rx: 8 }, a);
+      el("rect", { x: p.x, y: p.y, width: BW, height: TH, rx: 5, fill: "#FFFFFF", stroke: "#1468F7", "stroke-width": 1.5 }, a);
+      el("path", { d: `M${p.x},${p.y + 5} a5,5 0 0 1 5,-5 h${BW - 10} a5,5 0 0 1 5,5 v${HH - 5} h${-BW} z`, fill: "#1468F7" }, a);
+      el("text", { x: p.x + 14, y: p.y + 28, "font-size": 16, class: "b-title on-deep" }, a, `${b.n}  ${b.title}`);
+      heads[i].forEach((line, k) => el("text", { x: p.x + 14, y: by + 32 + k * HLH, "font-size": HFS, class: "big-t" }, a, line));
+      const py = by + 32 + HLH * (maxLines - 1) + 30;
+      const proof = el("text", { x: p.x + 14, y: py, "font-size": 15 }, a);
+      el("tspan", { "font-weight": 600 }, proof, `${f.big} · `);
+      el("tspan", { fill: TONE_INK[f.line.tone], "font-weight": f.line.tone === "neutral" ? 400 : 600 }, proof, f.line.text);
+      el("text", { x: p.x + 14, y: py + 22, "font-size": 14, class: "muted-t" }, a, f.note);
+      // Ownership tag: "Example" + dot + words
+      const ty = py + 38;
+      el("text", { x: p.x + 14, y: ty + 19, "font-size": 12.5, class: "muted-t" }, a, "Example");
+      const tx = p.x + 72, tw = b.owner.length * 8 + 36;
+      el("rect", { x: tx, y: ty, width: tw, height: 28, rx: 14, fill: "#FFFFFF", stroke: "#C9CCD1", "stroke-width": 1 }, a);
+      el("circle", { cx: tx + 15, cy: ty + 14, r: 5.5, fill: OWNER_DOT[b.owner] }, a);
+      el("text", { x: tx + 27, y: ty + 19, "font-size": 14.5, "font-weight": 500 }, a, b.owner);
+    });
+    host.replaceChildren(svg);
+  }
+
+  function renderRuleViews() { renderMerchants(); renderSpikes(); renderAlerts(); }
+
+  // ======================= Popovers =======================
+  // Kind of popover each control opens. Rule inputs are handled separately.
+  const POP_KIND = {
+    "p-merchant": "merchants", "p-amount": "merchants", "p-currency": "merchants",
+    "v-merchant": "spikes", "v-count": "spikes", "v-amount": "spikes", "v-window": "spikes", "v-pattern": "spikes", "v-run": "spikes",
+    "q-alerts": "q4", "q-min": "q4", "q-hours": "q4", "q-mult": "q4", "q-custom": "q4",
+    "r-amt": "alerts", "r-vel": "alerts", "s-min": "hours",
+    "o-n": "changes", "o-td": "changes", "o-th": "changes", "o-dd": "changes", "o-dh": "changes",
+  };
+  const QUICK_KIND = { m: "merchants", v: "spikes", s: "alerts", o: "changes" };
+  const TAB_OF_KIND = { merchants: "merchants", spikes: "spikes", q4: "spikes", alerts: "alerts", hours: "alerts", changes: "changes" };
+  const RESULT_OF_TAB = { merchants: "m-result", spikes: "v-result", alerts: "s-result", changes: "o-result" };
+  const P = L.WORDS.pop, T = L.WORDS.tips;
+
+  function popText(kind) {
+    const inv = P.invalid();
+    switch (kind) {
+      case "merchants": return CTX.m ? P.merchants[CTX.m.d](CTX.m) : inv;
+      case "spikes": return CTX.v ? P.spikes(CTX.v) : inv;
+      case "q4": return CTX.q ? P.q4(CTX.q) : inv;
+      case "alerts": return CTX.s ? P.alerts(CTX.s) : inv;
+      case "hours": return CTX.s ? P.hours(CTX.s) : inv;
+      case "changes": return CTX.o ? P.changes(CTX.o) : inv;
+    }
+    return inv;
+  }
+  function rulePopText(f) {
+    if (f.input.hasAttribute("aria-invalid")) return `${f.err.textContent} Scenarios keep the last valid value.`;
+    const k = f.ruleKey, m = CTX.m, v = CTX.v;
+    if (k.startsWith("edge")) return m ? P.rules.edge({ i: Number(k.slice(4)), edge: `S$${whole(f.get())}`, band: m.band }) : P.invalid();
+    if (k === "merchant-0") return m ? P.rules.b1({ mult: rules.b1Multiplier, merchant: m.merchant, word: m.word }) : P.invalid();
+    if (k === "merchant-1") {
+      const nm = m && m.evals.find((e) => e.days === Math.min(...m.evals.map((q) => q.days)));
+      return nm ? P.rules.min({ min: rules.minHistoryDays, merchant: nm.name, word: CHIP_TEXT[nm.b.decision] }) : P.invalid();
+    }
+    if (k.startsWith("spikes-")) {
+      const i = Number(k.slice(7)), vr = rules.velocity[i];
+      return v ? P.rules.spike({ name: spikeName(vr.windowMinutes), count: whole(vr.minCount), window: L.windowLabel(vr.windowMinutes), fired: v.fired, total: v.total }) : P.invalid();
+    }
+    if (k === "fx-0") return m ? P.rules.fx({ fx: rules.fxHKD, amount: m.amount }) : P.invalid();
+    if (k.startsWith("alert-")) return CTX.s ? P.rules.alert({ amt: `S$${whole(rules.alertRule.amountThreshold)}`, vel: whole(rules.alertRule.velocityCount), alerts: CTX.s.a }) : P.invalid();
+    return P.invalid();
+  }
+  function tipText(key) {
+    const [type, id] = key.split(":");
+    if (type === "band") {
+      const i = Number(id), b = rules.trancheBounds;
+      return T.band({ i, last: i === 4, from: i > 0 ? `S$${whole(b[i - 1])}` : "", to: i < 4 ? `S$${whole(b[i])}` : "" });
+    }
+    if (type === "rule" && id === "B1") return T.b1({ mult: rules.b1Multiplier, min: rules.minHistoryDays });
+    if (type === "rule") {
+      const i = rules.velocity.findIndex((q) => q.id === id), vr = rules.velocity[i];
+      const res = CTX.v && CTX.v.results.find((q) => q.ruleId === id);
+      return T.spike({ count: whole(vr.minCount), window: L.windowLabel(vr.windowMinutes), max: res ? whole(res.maxCount) : null });
+    }
+    if (type === "merchant" && CTX.m) {
+      const e = CTX.m.evals.find((q) => q.id === id);
+      return T.merchant[e.b.decision]({ merchant: e.name, amount: CTX.m.amount, limit: e.b.limit != null ? `S$${fmt(e.b.limit)}` : "", days: e.days });
+    }
+    if (type === "result" && CTX.v) {
+      const res = CTX.v.results.find((q) => q.ruleId === id);
+      return T.spikeResult({ fired: res.fired, window: res.label, max: whole(res.maxCount), min: whole(res.minCount) });
+    }
+    return P.invalid();
+  }
+
+  const pop = h("div", { id: "pop", class: "pop", role: "status", "aria-live": "polite", hidden: "" });
+  let popState = null;   // { anchor, sticky }
+  function placePop(anchor) {
+    const vw = document.documentElement.clientWidth;
+    const top0 = document.querySelector("header.top").getBoundingClientRect().bottom + 8;
+    const bottom0 = document.querySelector("footer.disclaimer").getBoundingClientRect().top - 8;
+    pop.style.left = "0px"; pop.style.top = "0px";
+    const pw = pop.offsetWidth, ph = pop.offsetHeight, a = anchor.getBoundingClientRect(), G = 8;
+    // Never cover the banner or result numbers of the visible tab, nor the control itself; avoid its Try row.
+    const R = (e) => e.getBoundingClientRect();
+    const keep = [...document.querySelectorAll("section.view:not([hidden]) .banner, section.view:not([hidden]) #q-out .stats, section.view:not([hidden]) #q-out .bars")]
+      .map((e) => ({ r: R(e), w: 10 })).concat([{ r: a, w: 10 }]);
+    const rowEl = anchor.closest(".quick");
+    // The Try row's own box is full width; measure it by its buttons.
+    const row = rowEl ? [...rowEl.children].map(R).reduce((u, q) => ({ left: Math.min(u.left, q.left), right: Math.max(u.right, q.right), top: Math.min(u.top, q.top), bottom: Math.max(u.bottom, q.bottom) })) : null;
+    if (row) keep.push({ r: row, w: 3 });
+    const clamp = (c) => ({ x: Math.min(Math.max(8, c.x), vw - pw - 8), y: Math.min(Math.max(top0, c.y), bottom0 - ph) });
+    const overlap = (c, q) => Math.max(0, Math.min(c.x + pw, q.right) - Math.max(c.x, q.left)) * Math.max(0, Math.min(c.y + ph, q.bottom) - Math.max(c.y, q.top));
+    const score = (c) => keep.reduce((t, k) => t + k.w * overlap(c, k.r), 0);
+    const near = [{ x: a.right + G, y: a.top }, { x: a.left, y: a.bottom + G }, { x: a.left, y: a.top - G - ph }, { x: a.left - G - pw, y: a.top }];
+    // A label inside the banner gets its box just below or above the banner; a Try button may go above its row.
+    const host = anchor.closest(".banner");
+    const first = host ? [{ x: a.left, y: R(host).bottom + G }, { x: a.left, y: R(host).top - G - ph }] : [];
+    const extra = row ? [{ x: row.right + G, y: row.top }, { x: row.right + G, y: row.bottom - ph }, { x: row.left, y: row.top - G - ph }] : [];
+    const cands = first.concat(row ? extra.concat(near) : near).map(clamp);
+    const best = cands.find((c) => score(c) === 0) || cands.reduce((b, c) => score(c) < score(b) ? c : b);
+    pop.style.left = `${best.x + window.scrollX}px`; pop.style.top = `${best.y + window.scrollY}px`;
+  }
+  function openPop(anchor, text, sticky) {
+    closePop();
+    pop.textContent = text; pop.hidden = false;
+    popState = { anchor, sticky };
+    if (!sticky) anchor.setAttribute("aria-describedby", "pop");
+    placePop(anchor);
+  }
+  function closePop() {
+    if (!popState) return;
+    if (!popState.sticky) popState.anchor.removeAttribute("aria-describedby");
+    pop.hidden = true; popState = null;
+  }
+  // After a Try button or a deliberate change: open next to the control and echo in the interpretation box.
+  function popForKind(anchor, kind) {
+    const text = popText(kind), tab = TAB_OF_KIND[kind];
+    LATEST[tab] = kind;
+    const row = document.querySelector(`#${RESULT_OF_TAB[tab]} .interp-latest`);
+    if (row) { row.hidden = false; row.querySelector(".latest-text").textContent = text; }
+    openPop(anchor, text, true);
+  }
+  function onValueChange(ev) {
+    const t = ev.target;
+    if (!(t instanceof HTMLElement) || !t.matches("input, select")) return;
+    const isSelect = t.tagName === "SELECT", deferred = ["v-count", "v-amount", "v-window"].includes(t.id);
+    if ((isSelect || deferred) ? ev.type !== "change" : ev.type !== "input") return;
+    if (POP_KIND[t.id]) { popForKind(t, POP_KIND[t.id]); return; }
+    const f = allFields.find((q) => q.input === t);
+    if (f) openPop(t, rulePopText(f), true);
+  }
+  function initPopovers() {
+    document.body.append(pop);
+    document.addEventListener("input", onValueChange);
+    document.addEventListener("change", onValueChange);
+    for (const b of document.querySelectorAll("[data-quick]")) b.addEventListener("click", () => popForKind(b, QUICK_KIND[b.dataset.quick[0]]));
+    $("v-run").addEventListener("click", () => popForKind($("v-run"), "spikes"));
+    document.addEventListener("click", (ev) => {
+      if (popState && !pop.contains(ev.target) && !popState.anchor.contains(ev.target)) closePop();
+    });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && popState) closePop(); });
+    const tipOf = (t) => t instanceof Element ? t.closest("[data-tip]") : null;
+    const openTip = (el) => { if (!popState || popState.anchor !== el) openPop(el, tipText(el.dataset.tip), false); };
+    const leaveTip = (el, to) => { if (popState && !popState.sticky && popState.anchor === el && !(to && el.contains(to))) closePop(); };
+    document.addEventListener("mouseover", (ev) => { const el = tipOf(ev.target); if (el) openTip(el); });
+    document.addEventListener("mouseout", (ev) => { const el = tipOf(ev.target); if (el) leaveTip(el, ev.relatedTarget); });
+    document.addEventListener("focusin", (ev) => { const el = tipOf(ev.target); if (el) openTip(el); });
+    document.addEventListener("focusout", (ev) => { const el = tipOf(ev.target); if (el) leaveTip(el, null); });
+    window.addEventListener("resize", () => { if (popState) placePop(popState.anchor); });
+    window.addEventListener("hashchange", closePop);
+  }
+
+  // ======================= Routing (hash links, back button works) =======================
+  const ROUTES = ["impact", "rules", "merchants", "spikes", "alerts", "rule-changes"];
+  function route(fromNav) {
+    const [name, sub] = location.hash.replace(/^#/, "").split("/");
+    const r = ROUTES.includes(name) ? name : "impact";
+    for (const v of document.querySelectorAll("section.view")) v.hidden = v.dataset.route !== r;
+    for (const a of document.querySelectorAll("nav.tabs a")) {
+      if (a.dataset.route === r) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    }
+    const view = document.querySelector(`section.view[data-route="${r}"]`);
+    const target = r === "rules" && sub ? $(`g-${sub}`) : null;
+    if (target) {
+      const block = target.closest(".rules-group");
+      block.scrollIntoView({ block: "start" });
+      block.classList.remove("flash"); void block.offsetWidth; block.classList.add("flash");
+    } else window.scrollTo(0, 0);
+    if (fromNav) view.querySelector("h2").focus({ preventScroll: true });
+    const tab = document.querySelector(`nav.tabs a[data-route="${r}"]`);
+    if (tab) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  // ======================= Scenario inputs and reset =======================
+  const SCENARIO_DEFAULTS = {
+    "p-merchant": "SG-RST-001", "p-amount": "5000", "p-currency": "SGD",
+    "v-merchant": "SG-RST-001", "v-count": "60", "v-amount": "40", "v-window": "4", "v-pattern": "even",
+    "r-amt": String(L.PRESET.proposed.amountThreshold), "r-vel": String(L.PRESET.proposed.velocityCount),
+    "o-n": String(L.OWNERSHIP_DEFAULTS.changesPerQuarter), "o-td": String(L.OWNERSHIP_DEFAULTS.todayDays),
+    "o-th": String(L.OWNERSHIP_DEFAULTS.todayHours), "o-dd": String(L.OWNERSHIP_DEFAULTS.directDays),
+    "o-dh": String(L.OWNERSHIP_DEFAULTS.directHours),
+    "q-alerts": String(L.Q4_DEFAULTS.alertsPerQuarter), "q-min": String(L.Q4_DEFAULTS.minutesPerAlert),
+    "q-hours": String(L.Q4_DEFAULTS.analystHoursPerQuarter), "q-mult": "2", "q-custom": "2.5",
+    "s-min": String(L.Q4_DEFAULTS.minutesPerAlert),
+  };
+  const scenarioTags = {};
+  const same = (a, b) => (a.trim() !== "" && b.trim() !== "" && Number.isFinite(Number(a)) && Number.isFinite(Number(b))) ? Number(a) === Number(b) : a === b;
+  function refreshScenarioChanged() {
+    for (const [id, def] of Object.entries(SCENARIO_DEFAULTS)) {
+      const changed = !same($(id).value, def);
+      $(id).classList.toggle("is-changed", changed);
+      scenarioTags[id].hidden = !changed;
+    }
+  }
+  function fill(values) { for (const [id, v] of Object.entries(values)) $(id).value = v; refreshScenarioChanged(); }
+  const QUICK = {
+    "m-5000": () => { fill({ "p-amount": "5000", "p-currency": "SGD" }); renderMerchants(); },
+    "m-200000": () => { fill({ "p-amount": "200000", "p-currency": "SGD" }); renderMerchants(); },
+    "m-200000.01": () => { fill({ "p-amount": "200000.01", "p-currency": "SGD" }); renderMerchants(); },
+    "v-60": () => { fill({ "v-merchant": "SG-RST-001", "v-count": "60", "v-amount": "40", "v-window": "4", "v-pattern": "even" }); renderSpikes(); },
+    "v-bursts": () => { fill({ "v-merchant": "SG-RST-001", "v-count": "120", "v-amount": "40", "v-window": "30", "v-pattern": "intermittent" }); renderSpikes(); },
+    "v-steady": () => { fill({ "v-merchant": "SG-RST-001", "v-count": "60", "v-amount": "40", "v-window": "60", "v-pattern": "even" }); renderSpikes(); },
+    "s-preset": () => { fill({ "r-amt": String(L.PRESET.proposed.amountThreshold), "r-vel": String(L.PRESET.proposed.velocityCount) }); renderAlerts(); },
+    "o-default": () => { fill({ "o-n": SCENARIO_DEFAULTS["o-n"], "o-td": SCENARIO_DEFAULTS["o-td"], "o-th": SCENARIO_DEFAULTS["o-th"], "o-dd": SCENARIO_DEFAULTS["o-dd"], "o-dh": SCENARIO_DEFAULTS["o-dh"] }); renderChanges(); },
+  };
+
+  function resetAll() {
+    for (const k of Object.keys(LATEST)) LATEST[k] = null;
+    for (const [id, v] of Object.entries(SCENARIO_DEFAULTS)) $(id).value = v;
+    highlightRule = "V1";
+    dataset = L.buildDataset();
+    renderQ4();
+    resetRules();
+    renderChanges();
+    refreshScenarioChanged();
+  }
 
   function init() {
-    for (const c of CUSTOMERS) {
-      $("origin").append(h("option", { value: c.userId }, c.name));
-      $("dest").append(h("option", { value: c.userId }, c.name));
+    for (const id of ["p-merchant", "v-merchant"]) for (const m of L.MERCHANTS) $(id).append(h("option", { value: m.id }, `${displayName(m)} · ${m.country} · ${m.currency}`));
+    for (const p of L.PATTERNS) $("v-pattern").append(h("option", { value: p }, L.PATTERN_LABELS[p]));
+    buildRules();
+    for (const id of Object.keys(SCENARIO_DEFAULTS)) {
+      $(id).classList.add("editable");
+      scenarioTags[id] = h("span", { class: "tag-changed", hidden: "" }, "changed");
+      document.querySelector(`label[for="${id}"]`).append(" ", scenarioTags[id]);
     }
-    $("dest").value = "acme";
-    for (const [code, label] of COUNTRIES) $("country").append(h("option", { value: code }, `${label} (${code})`));
-    for (const [label, bad, make] of SCENARIOS) {
-      $("scenarios").append(h("button", { onclick: () => make().forEach((s) => send(s, bad)) }, label));
-    }
-    $("send").addEventListener("click", () => send({
-      origin: $("origin").value, dest: $("dest").value, amount: Math.max(0, Number($("amount").value) || 0),
-      country: $("country").value, ts: (now += MIN),
-    }, $("truth").checked));
-    $("limit").addEventListener("change", () => { engine.rules.amount_threshold.limit = Number($("limit").value) || 10000; });
-    $("reset").addEventListener("click", reset);
-    reset();
+    document.addEventListener("input", refreshScenarioChanged);
+    document.addEventListener("change", refreshScenarioChanged);
+    for (const b of document.querySelectorAll("[data-quick]")) b.addEventListener("click", () => QUICK[b.dataset.quick]());
+    $("badge-reset").addEventListener("click", (ev) => { ev.preventDefault(); resetRules(); });
+    $("p-merchant").addEventListener("change", () => { $("p-currency").value = L.getMerchant($("p-merchant").value).currency; renderMerchants(); });
+    for (const id of ["p-amount", "p-currency"]) $(id).addEventListener("input", renderMerchants);
+    $("v-run").addEventListener("click", renderSpikes);
+    for (const id of ["v-merchant", "v-pattern", "v-count", "v-amount", "v-window"]) $(id).addEventListener("change", renderSpikes);
+    for (const id of ["r-amt", "r-vel", "s-min"]) $(id).addEventListener("input", renderAlerts);
+    for (const id of ["q-alerts", "q-min", "q-hours", "q-custom"]) $(id).addEventListener("input", renderQ4);
+    $("q-mult").addEventListener("change", renderQ4);
+    narrowMap.addEventListener("change", renderImpact);
+    for (const id of ["o-n", "o-td", "o-th", "o-dd", "o-dh"]) $(id).addEventListener("input", renderChanges);
+    $("reset-all").addEventListener("click", resetAll);
+    initPopovers();
+    window.addEventListener("hashchange", () => route(true));
+    resetAll();
+    route(false);
   }
   init();
 })();
